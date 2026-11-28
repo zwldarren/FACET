@@ -104,7 +104,7 @@ MonoBehaviour:
         NE: 1
         SE: 1
         SW: 0
-  - Intermission: 30
+  - Intermission: 40
     Groups:
     - Kind: 0
       Count: 8
@@ -139,54 +139,62 @@ MonoBehaviour:
   Unlocked: 3
   Seed: 0
   GeneratedWaves: 0
-  TutorialStarting: 000203090a
+  TutorialStarting: 0002090a
   TutorialPrebuilt: []
   TutorialTasks:
   - Step: 8
-    Text: "Cuts a shape into a TOP and a BOTTOM half.\nPress Q or E to point it left or right."
+    Text: "Splits a shape into two halves (2 tiles wide).\nPress Q/E to aim: left/right cuts TOP & BOTTOM, up/down cuts LEFT & RIGHT."
     Hint: ""
     Target: {x: -1, y: -1}
     Ghost: []
     Opens: 02
     StartsWave: 0
     Title: "Cutter"
-    Focus: 0d
+    Focus: 0d05
     Reveal: 31
     AddsOre: []
   - Step: 8
-    Text: "A SINK destroys whatever goes in.\nSend the halves you don't need into one."
+    Text: "A Cutter stalls if either exit fills up.\nSend the half you don't need into a SINK to keep the line flowing."
     Hint: ""
     Target: {x: -1, y: -1}
     Ghost: []
     Opens: 0a
     StartsWave: 0
     Title: "Sink"
-    Focus: 05
+    Focus: 0d05
     Reveal: 0
     AddsOre: []
-  - Step: 8
-    Text: "Turns a shape a quarter clockwise.\nA TOP half becomes a RIGHT half."
-    Hint: ""
-    Target: {x: -1, y: -1}
-    Ghost: []
-    Opens: 03
-    StartsWave: 0
-    Title: "Rotator"
-    Focus: 0d
-    Reveal: 0
-    AddsOre: []
-  - Step: 14
-    Text: "Each wave fears one kind of half. Build it before the wave arrives.\nPress N to call it early."
-    Hint: ""
+  - Step: 33
+    Text: "Wave 1 fears TOP halves - wrong shapes deal 25% damage.\nCut circles, feed a turret the TOP half, and sink the BOTTOM half."
+    Hint: "Aim the Cutter right (Q/E). Belt ore into its back, TOP exit into a turret, BOTTOM exit into a Sink."
     Target: {x: -1, y: -1}
     Ghost: []
     Opens: 09
     StartsWave: 0
-    Title: "Your turn"
-    Focus: 
+    Title: "Arm for Wave 1"
+    Focus: 09
     Reveal: 0
     AddsOre: []
   TutorialCoached: 1
   TutorialClockRuns: 1
-  Research: []
+  Research:
+  - AfterWave: 2
+    Builds: 03
+    Cost: 0
+    Hint: 
+    Lesson:
+    - Step: 8
+      Text: "Wave 3 fears RIGHT halves! A Rotator turns a shape a quarter clockwise.\nOne turn makes a TOP half into a RIGHT half."
+      Hint: 
+      Target: {x: -1, y: -1}
+      Ghost: []
+      Opens: 03
+      StartsWave: 0
+      Title: 'New: Rotator'
+      Focus: 0d05
+      Reveal: 0
+      AddsOre: []
+      AddsGround: []
+      Wave: 0
+      Turrets: 0
   MismatchDamage: 0.25

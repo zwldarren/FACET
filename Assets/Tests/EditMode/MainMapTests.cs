@@ -64,8 +64,8 @@ namespace Facet.Tests
 
             var world = new SimWorld(map, new SimConfig());
             Assert.IsTrue(world.IsUnlocked(BuildKind.Cutter));
-            Assert.IsTrue(world.IsUnlocked(BuildKind.Rotator));
             Assert.IsTrue(world.IsUnlocked(BuildKind.Sink));
+            Assert.IsFalse(world.IsUnlocked(BuildKind.Rotator), "Rotator arrives just in time after wave 2");
             Assert.IsFalse(world.IsUnlocked(BuildKind.Splitter), "Frontier teaches that one");
             Assert.IsFalse(world.IsUnlocked(BuildKind.Stacker));
 
@@ -79,7 +79,37 @@ namespace Facet.Tests
                     Assert.AreEqual(TutorialStep.Acknowledge, line.Step, "a demo is read, not rebuilt");
                 }
             }
-            Assert.AreEqual(2, demos, "one demo for the cutter, one for the rotator");
+            Assert.AreEqual(2, demos, "one demo for the cutter, one for the sink");
+            Assert.AreEqual(TutorialStep.AnyTurretHoldsWaveShape, map.Tutorial[map.Tutorial.Count - 1].Step,
+                "opening setup verifies a real top-half round before handing the screen over");
+
+            // Reading and wiring the first top-half turret holds the Wave 1 countdown.
+            world.RequestTutorialNext();
+            world.Tick(InputCommand.None);
+            world.RequestTutorialNext();
+            world.Tick(InputCommand.None);
+            Assert.AreEqual(TutorialStep.AnyTurretHoldsWaveShape, world.Tutorial.Current.Step);
+
+            var gunCell = new Int2(13, 12);
+            Assert.IsTrue(world.TryPlace(BuildKind.Turret, gunCell, Dir.East));
+            float held = world.Waves.IntermissionRemaining;
+            Sim.Tick(world, 60);
+            Assert.AreEqual(held, world.Waves.IntermissionRemaining, "countdown waits while wiring first cut");
+
+            world.Machines.RefAt(gunCell).Carried = TopHalfCircle;
+            world.Tick(InputCommand.None);
+            Assert.IsTrue(world.Tutorial.Complete, "loading the wave shape completes opening setup and clears popup");
+
+            Sim.Tick(world, 30);
+            Assert.Less(world.Waves.IntermissionRemaining, held, "countdown resumes once setup is complete");
+
+            // Rotator arrives after Wave 2, right before Wave 3 asks for RIGHT halves.
+            ClearWaveWithoutCombat(world);
+            Assert.IsFalse(world.IsUnlocked(BuildKind.Rotator), "still not needed for wave 2 (top + bottom)");
+            ClearWaveWithoutCombat(world);
+            Assert.IsTrue(world.IsUnlocked(BuildKind.Rotator), "unlocked free right before wave 3");
+            Assert.IsTrue(world.Research.Teaching, "announced by its coached demo popup");
+            CollectionAssert.Contains(world.Research.Lesson.Current.Focus, TutorialFocus.Demo);
 
             foreach (SpawnGroup group in map.Waves[0].Groups)
                 Assert.AreEqual(TopHalfCircle, group.Weakness, "wave 1 asks for the cut");
@@ -183,7 +213,8 @@ namespace Facet.Tests
             Assert.IsNotEmpty(line.Text, "and something to say");
             Assert.LessOrEqual(line.Text.Length, 150, "and says it briefly: " + line.Title);
             Assert.IsEmpty(line.Hint, "a line that asks for nothing cannot be got stuck on");
-            Assert.IsFalse(line.Target.HasValue, "no authored tile the player has to hit");
+            bool focusesTarget = System.Array.IndexOf(line.Focus, TutorialFocus.Target) >= 0;
+            Assert.AreEqual(focusesTarget, line.Target.HasValue, "target is set if and only if the popup spotlights it");
             Assert.IsEmpty(line.Ghost, "and no blueprint to copy");
             Assert.AreEqual(1, line.Opens.Length, "names the one building it is about: " + line.Title);
             Assert.AreEqual(offer.Builds[0], line.Opens[0]);

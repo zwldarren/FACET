@@ -41,6 +41,9 @@ namespace Facet.Core
         /// lesson, which hands its buildings over itself.</summary>
         private readonly ResearchState _research;
 
+        /// <summary>The content table, so range-based tutorial checks read the run's real turret range.</summary>
+        private readonly ContentDatabase _content;
+
         /// <summary>The buildings the run offers right now: the script's starting set plus every ticked
         /// line's <see cref="TutorialTask.Opens"/>. Rebuilt on the tick a line is ticked and read every frame
         /// by the HUD, so the rebuild happens once and the read stays a walk of a handful of entries.</summary>
@@ -68,9 +71,11 @@ namespace Facet.Core
         private BuildKind? _selected;
 
         public TutorialState(TutorialScript script, MachineField machines, BeltField belts,
-            EconomyState economy, WaveDirector waves, ResearchState research = null)
+            EconomyState economy, WaveDirector waves, ResearchState research = null,
+            ContentDatabase content = null)
         {
             _research = research;
+            _content = content ?? ContentDatabase.Default;
             _script = script;
             _machines = machines ?? throw new ArgumentNullException(nameof(machines));
             _belts = belts ?? throw new ArgumentNullException(nameof(belts));
@@ -119,6 +124,14 @@ namespace Facet.Core
         /// <summary>Is the current line waiting for the player to call the wave? The HUD's wave button reads it:
         /// a held wave is normally not startable, but this line is exactly the one that asks for the press.</summary>
         public bool WaitsForWaveCall => Active && !Complete && Current.Step == TutorialStep.StartWave;
+
+        /// <summary>Should a <see cref="TutorialScript.ClockRuns"/> map pause its wave intermission countdown
+        /// while this line is up? True for explanations and setup checks so reading a demo or wiring a first
+        /// machine never bleeds timer; false for combat-only lines (<see cref="TutorialStep.ClearWave"/>,
+        /// <see cref="TutorialStep.ClearedWave"/>) so open-ended wave exams still count down normally.</summary>
+        public bool HoldsClockCountdown => Active && !Complete
+            && Current.Step != TutorialStep.ClearWave
+            && Current.Step != TutorialStep.ClearedWave;
 
         /// <summary>The HUD pieces a coached lesson has brought on screen so far: every line's
         /// <see cref="TutorialTask.Reveal"/> up to and including the current one. Everything for a lesson that
@@ -346,6 +359,9 @@ namespace Facet.Core
                 case TutorialStep.AnyTurretHoldsWaveShape:
                     return AnyTurretHoldsWaveShape();
 
+                case TutorialStep.TurretCoveringTarget:
+                    return HasTurretCoveringTarget();
+
                 case TutorialStep.ClearWave:
                     return _waves.Finished;
 
@@ -431,6 +447,27 @@ namespace Facet.Core
 
                 for (int g = 0; g < wave.Groups.Length; g++)
                     if (wave.Groups[g].Weakness == gun.Shape) return true;
+            }
+
+            return false;
+        }
+
+        private bool HasTurretCoveringTarget()
+        {
+            TutorialTask task = _script[_index];
+            if (!task.Target.HasValue) return false;
+
+            Int2 target = task.Target.Value;
+            _machines.GetMachines(_machineScratch);
+            for (int m = 0; m < _machineScratch.Count; m++)
+            {
+                MachineSnapshot gun = _machineScratch[m];
+                if (gun.Behavior != BehaviorKind.Turret) continue;
+
+                float range = _content.IsTurret(gun.Build) ? _content.Turret(gun.Build).Range : 7f;
+                int dx = gun.Cell.X - target.X;
+                int dy = gun.Cell.Y - target.Y;
+                if (dx * dx + dy * dy <= range * range) return true;
             }
 
             return false;

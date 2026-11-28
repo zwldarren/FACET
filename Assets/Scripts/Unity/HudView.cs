@@ -1664,6 +1664,9 @@ namespace Facet.Game
             Notice("NOT YET - the " + def.Name + " is the lesson's to hand over", NoticeSeconds);
         }
 
+        /// <summary>First R press during active play arms restart so a slip near E/W/D never wipes the map.</summary>
+        public void NoticeRestartArmed() => Notice("PRESS R AGAIN TO RESTART THIS RUN", 3f);
+
         /// <summary>Is a notice still inside its window?</summary>
         private bool NoticeLive => _noticeText != null && Time.unscaledTime - _noticeFrom < _noticeFor;
 
@@ -2262,12 +2265,15 @@ namespace Facet.Game
                     return "no waves left";
 
                 case WavePhase.Held:
-                    // Two waits look the same and answer to different people. On a teaching map every wait is
-                    // the lesson's, so neither building nor N begins it - saying otherwise would contradict the
-                    // task card beside it. On an ordinary map only the opening is held.
-                    return waves.HoldEveryWait
-                        ? "wave " + waves.NextWave + " arrives when the lesson lets it go   ·   N waits too"
-                        : "wave " + waves.NextWave + " starts when you build   ·   N calls it now";
+                    if (waves.HoldEveryWait)
+                    {
+                        if (_world.Tutorial.Coached)
+                            return _world.Tutorial.WaitsForWaveCall
+                                ? "ready   ·   press N or click START WAVE"
+                                : "waiting for your setup";
+                        return "wave " + waves.NextWave + " arrives when the lesson lets it go   ·   N waits too";
+                    }
+                    return "wave " + waves.NextWave + " starts when you build   ·   N calls it now";
 
                 case WavePhase.Intermission:
                     return "next wave in " + Mathf.CeilToInt(waves.IntermissionRemaining) + "s"
@@ -3480,6 +3486,13 @@ namespace Facet.Game
             switch (_world.Status)
             {
                 case GameStatus.Lost:
+                    if (_world.Tutorial.Coached)
+                    {
+                        text = null;
+                        colour = _palette.HudWarn;
+                        show = false;
+                        break;
+                    }
                     // The run's own number, cleared against the map's: a loss is a run that stopped short.
                     text = "CORE DESTROYED\nyou held " + _world.Waves.Cleared + " of " +
                            _world.Waves.TotalWaves + " waves\n" + StatsLine() + "\nR to restart";
@@ -3487,6 +3500,13 @@ namespace Facet.Game
                     show = true;
                     break;
                 case GameStatus.Won:
+                    if (_world.Tutorial.Coached)
+                    {
+                        text = null;
+                        colour = HudInk.Good(_palette);
+                        show = false;
+                        break;
+                    }
                     // A test may not wire a catalog: a HUD with no campaign says the map was cleared but cannot
                     // promise what is next. The index is defended once and goes to both calls, so the banner and
                     // the guard cannot disagree.

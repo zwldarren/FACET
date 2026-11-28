@@ -130,9 +130,9 @@ namespace Facet.Core
             Projectiles = new ProjectileField();
             Waves = new WaveDirector(Enemies, map, Events, Config.FreshSeed);
             Economy = new EconomyState(Content, map.StartShapes);
-            Tutorial = new TutorialState(map.Tutorial, Machines, Belts, Economy, Waves);
+            Tutorial = new TutorialState(map.Tutorial, Machines, Belts, Economy, Waves, content: Content);
             Research = new ResearchState(map.Research, Economy, (script, research) =>
-                new TutorialState(script, Machines, Belts, Economy, Waves, research));
+                new TutorialState(script, Machines, Belts, Economy, Waves, research, Content));
 
             _machineSystem = new MachineSystem(TileGrid, Terrain, Belts, Machines, Enemies, Projectiles,
                 Content, Events);
@@ -182,6 +182,28 @@ namespace Facet.Core
                 // player can read their own base and re-aim a line. They come through the same command
                 // as a number key.
                 _build.ApplySelection(cmd);
+
+                // A paused player clicking "NEXT" on an explanation popup must never see a dead button:
+                // advancing an Acknowledge line changes no physics or wave state.
+                if (Status == GameStatus.Playing && _tutorialNextRequested)
+                {
+                    _tutorialNextRequested = false;
+                    if (Tutorial.WaitsForAcknowledge)
+                    {
+                        Tutorial.Acknowledge();
+                        int linesBeforePause = Tutorial.StepsCompleted;
+                        Tutorial.Step();
+                        if (Tutorial.StepsCompleted > linesBeforePause)
+                            LayLessonGround(linesBeforePause, Tutorial.StepsCompleted);
+                        Waves.HoldEveryWait = Tutorial.GatesWaves;
+                    }
+                    if (Research.Lesson != null && Research.Lesson.WaitsForAcknowledge)
+                    {
+                        Research.Acknowledge();
+                        Research.Step(Waves.Cleared, Waves.Phase == WavePhase.Running);
+                    }
+                    Waves.HoldCountdown = Research.Teaching || Tutorial.HoldsClockCountdown;
+                }
                 return;
             }
 
@@ -229,8 +251,9 @@ namespace Facet.Core
             // tick's answer, which is the same answer: the lesson only ever changes inside the step above.
             Waves.HoldEveryWait = Tutorial.GatesWaves;
 
-            // A research lesson stops the countdown, so the wave it prepares for waits for the player to be ready.
-            Waves.HoldCountdown = Research.Teaching;
+            // A research lesson or an active setup/read tutorial line stops the countdown, so the wave it
+            // prepares for waits for the player to finish reading or wiring their first line.
+            Waves.HoldCountdown = Research.Teaching || Tutorial.HoldsClockCountdown;
             Waves.Step(SimConfig.TickDt);
 
             // Research is offered on the tick a wave is cleared - read after the wave step that clears it - and

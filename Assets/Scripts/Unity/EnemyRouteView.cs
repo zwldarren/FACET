@@ -129,7 +129,13 @@ namespace Facet.Game
                         return true;
                     }
 
-                    if (waves.HoldEveryWait) return false;
+                    if (waves.HoldEveryWait)
+                    {
+                        if (!ShouldPreviewDuringHeldLesson(world.Tutorial)) return false;
+                        wave = waves.NextWaveDefinition;
+                        alpha = PreviewAlpha;
+                        return true;
+                    }
 
                     wave = waves.NextWaveDefinition;
                     alpha = PreviewAlpha;
@@ -145,6 +151,29 @@ namespace Facet.Game
                 default:
                     return false;
             }
+        }
+
+        /// <summary>During a held tutorial, still preview the coming enemy lane whenever the current line
+        /// introduces a gate or asks the player to place a turret along the road.</summary>
+        private static bool ShouldPreviewDuringHeldLesson(TutorialState tutorial)
+        {
+            if (!tutorial.Active || tutorial.Complete) return false;
+
+            TutorialTask task = tutorial.Current;
+            switch (task.Step)
+            {
+                case TutorialStep.PlaceTurret:
+                case TutorialStep.PlaceTurretAtTarget:
+                case TutorialStep.TurretCount:
+                case TutorialStep.TurretCoveringTarget:
+                case TutorialStep.PlaceCutterTurrets:
+                    return true;
+            }
+
+            for (int i = 0; i < task.Focus.Length; i++)
+                if (task.Focus[i] == TutorialFocus.Gate) return true;
+
+            return false;
         }
 
         private void DrawRoute(TileGrid grid, float alpha, float pixel)

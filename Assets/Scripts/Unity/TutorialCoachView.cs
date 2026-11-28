@@ -28,11 +28,14 @@ namespace Facet.Game
         private HudView _hud;
         private Camera _camera;
         private Palette _palette;
+        private Action _onNextMap;
+        private Func<bool> _hasNextMap;
 
         private RectTransform _canvasRoot;
         private RectTransform _panel;
         private HudBox _panelBack;
         private HudBorder _panelFrame;
+        private HudText _counter;
         private HudText _title;
         private HudText _body;
         private HudText _hint;
@@ -101,7 +104,10 @@ namespace Facet.Game
 
         /// <summary>How long a line waits before its hint appears: long enough not to talk over a player who
         /// is already doing it.</summary>
-        private const float HintSeconds = 15f;
+        private const float HintSeconds = 10f;
+
+        /// <summary>How soon a low-funds rescue hint appears when the player cannot afford the required building.</summary>
+        private const float LowFundsHintSeconds = 4f;
 
         /// <summary>The breathing room around a boxed thing, in screen pixels at 720p.</summary>
         private const float BoxPad = 12f;
@@ -146,7 +152,8 @@ namespace Facet.Game
         private const float ShadeAlpha = 0.60f;
         private static readonly Color ShadeColour = new Color(0.075f, 0.058f, 0.045f, 1f);
 
-        public void Initialize(SimWorld world, HudView hud, Camera camera, Palette palette)
+        public void Initialize(SimWorld world, HudView hud, Camera camera, Palette palette,
+            Action onNextMap = null, Func<bool> hasNextMap = null)
         {
             _feedRoute.Clear();
             _hasFeedTask = false;
@@ -158,6 +165,8 @@ namespace Facet.Game
             _hud = hud;
             _camera = camera;
             _palette = palette;
+            _onNextMap = onNextMap;
+            _hasNextMap = hasNextMap;
 
             if (_canvasRoot == null) BuildCanvas();
             if (_hud != null) _hud.ClaimPointer(_panel);
@@ -183,9 +192,12 @@ namespace Facet.Game
         {
             if (_world == null || _canvasRoot == null) return;
 
-            // The map's own coached lesson, or the research lesson running now: one voice for both.
+            // The map's own coached lesson while active, else any active research lesson; fall back to the
+            // map's coached flag for end-of-run victory/defeat cards.
             bool mapLesson = _world.Tutorial.Coached;
-            TutorialState tutorial = mapLesson ? _world.Tutorial : _world.Research.Lesson;
+            TutorialState tutorial = (mapLesson && !_world.Tutorial.Complete)
+                ? _world.Tutorial
+                : _world.Research.Lesson ?? (mapLesson ? _world.Tutorial : null);
             if (tutorial == null || (!mapLesson && _world.Status != GameStatus.Playing))
             {
                 Hide();
@@ -197,14 +209,23 @@ namespace Facet.Game
 
             // A finished lesson, a won map or a lost one each get their own last word; otherwise the current line.
             if (_world.Status == GameStatus.Won)
+            {
+                bool hasNext = _hasNextMap != null && _hasNextMap();
                 ShowEnd("MAP CLEARED",
-                    "You held the Core! Press N to continue.", scale);
-            else if (_world.Status == GameStatus.Lost)
-                ShowEnd("THE CORE FELL",
-                    "Keep the turret fed with shapes. Press R to try again.",
+                    hasNext ? "You held the Core! Ready for the next challenge."
+                            : "You held the Core and cleared the campaign!",
+                    hasNext ? "NEXT MAP  ·  N" : "PLAY AGAIN  ·  R",
+                    hasNext ? _onNextMap : _world.RequestRestart,
                     scale);
+            }
+            else if (_world.Status == GameStatus.Lost)
+            {
+                ShowEnd("THE CORE FELL", LossDiagnosis(), "TRY AGAIN  ·  R", _world.RequestRestart, scale);
+            }
             else
+            {
                 ShowLine(tutorial, scale);
+            }
         }
 
         // ---------------------------------------------------------------- input
@@ -247,7 +268,9 @@ namespace Facet.Game
 
             if (task.Step == TutorialStep.Acknowledge)
             {
-                button = index == tutorial.Count - 1 ? "FINISH  ·  Enter" : "NEXT  ·  Enter";
+                button = tutorial.Count == 1
+                    ? "GOT IT  ·  Enter"
+                    : index == tutorial.Count - 1 ? "FINISH  ·  Enter" : "NEXT  ·  Enter";
                 _buttonAction = _world.RequestTutorialNext;
             }
             else if (task.Step == TutorialStep.StartWave)
@@ -256,29 +279,78 @@ namespace Facet.Game
                 _buttonAction = _world.RequestNextWave;
             }
 
-            bool hintDue = !string.IsNullOrEmpty(task.Hint) && Time.unscaledTime - _lineSince >= HintSeconds;
+            float elapsed = Time.unscaledTime - _lineSince;
             BuildKind building = LineBuilding(task);
+            string hint = ResolveHint(task, building, elapsed);
+            string counter = tutorial.Count > 1 ? "STEP " + (index + 1) + " OF " + tutorial.Count : null;
             BuildKind? demo = HasFocus(task, TutorialFocus.Demo) && MachineDemo.Covers(building)
                 ? building
                 : (BuildKind?)null;
             TrackTurrets();
             PrepareFeedRoute(task);
             LayoutBoxes(task, scale, done: false);
-            Fill(task.Title, WithHotkey(task.Text, task), hintDue ? WithHotkey(task.Hint, task) : null, button,
+            Fill(counter, task.Title, WithHotkey(task.Text, task), hint, button,
                 scale, _palette.HudAccent, demo);
 
-            // The fight is the one line not dimmed: the player has to see the enemies, wherever they walk. A
+            // Combat lines are never dimmed: the player has to see the enemies wherever they walk. A
             // lesson without the spotlight is never dimmed.
-            bool dim = tutorial.Spotlight && task.Step != TutorialStep.ClearWave;
+            bool dim = tutorial.Spotlight
+                && task.Step != TutorialStep.ClearWave
+                && task.Step != TutorialStep.ClearedWave;
             LayoutShade(dim ? _focusRects : null);
             ShowGesture(task, scale);
         }
 
-        private void ShowEnd(string title, string body, float scale)
+        private string ResolveHint(TutorialTask task, BuildKind building, float elapsed)
         {
-            _buttonAction = null;
+            if (elapsed >= LowFundsHintSeconds && NeedsFundsHint(task.Step) &&
+                _world.Content.TryMachine(building, out MachineDef def) &&
+                _world.Economy.Shapes < def.Cost)
+            {
+                return "Need " + def.Cost + " shapes (have " + _world.Economy.Shapes +
+                       ") - drag a belt from ORE into the CORE to earn more.";
+            }
+
+            if (!string.IsNullOrEmpty(task.Hint) && elapsed >= HintSeconds)
+                return WithHotkey(task.Hint, task);
+
+            return null;
+        }
+
+        private static bool NeedsFundsHint(TutorialStep step)
+            => step == TutorialStep.PlaceTurret
+               || step == TutorialStep.PlaceTurretAtTarget
+               || step == TutorialStep.TurretCount
+               || step == TutorialStep.TurretCoveringTarget
+               || step == TutorialStep.PlaceCutter
+               || step == TutorialStep.PlaceCutterTurrets
+               || step == TutorialStep.PlaceRotator
+               || step == TutorialStep.PlaceBuilding
+               || step == TutorialStep.AnyTurretHoldsWaveShape;
+
+        private string LossDiagnosis()
+        {
+            _world.Machines.CountStalled(out int stalled);
+            if (stalled > 0)
+                return "A machine stalled - connect both exits (send spare halves into a Sink).";
+
+            if (_world.Enemies.ResistedHits > _world.Enemies.MatchedHits && _world.Enemies.ResistedHits > 0)
+                return "Wrong ammo shape deals reduced damage. Match the wave shapes at top-left.";
+
+            _world.Machines.CountTurrets(out int total, out int armed);
+            if (total == 0)
+                return "Place turrets along the enemy road and drag belts from ore to load them.";
+            if (armed < total)
+                return "A turret ran out of ammo - keep its supply belt connected to ore.";
+
+            return "Build more turrets or match the wave's weakness shape.";
+        }
+
+        private void ShowEnd(string title, string body, string button, Action action, float scale)
+        {
+            _buttonAction = action;
             _focusRects.Clear();
-            Fill(title, body, null, null, scale,
+            Fill(null, title, body, null, button, scale,
                 _world.Status == GameStatus.Won ? HudInk.Good(_palette) : _palette.HudWarn, null);
             HideBoxesFrom(0);
             LayoutShade(null);
@@ -295,7 +367,7 @@ namespace Facet.Game
             return false;
         }
 
-        private void Fill(string title, string body, string hint, string button, float scale,
+        private void Fill(string counter, string title, string body, string hint, string button, float scale,
             Color titleColour, BuildKind? demo)
         {
             _canvasRoot.gameObject.SetActive(true);
@@ -304,9 +376,14 @@ namespace Facet.Game
             float width = Mathf.Min(MaxWidth * scale, Screen.width - 2f * HudLayout.Margin * scale);
             float inner = width - Inset * 2f * scale;
 
+            _counter.Text.fontSize = 11f * scale;
             _title.Text.fontSize = TitleSize * scale;
             _body.Text.fontSize = BodySize * scale;
             _hint.Text.fontSize = (BodySize - 3f) * scale;
+
+            bool hasCounter = !string.IsNullOrEmpty(counter);
+            _counter.Show(hasCounter);
+            if (hasCounter) _counter.Set(counter, HudInk.Muted(_palette));
 
             _title.Set(title ?? string.Empty, titleColour);
             _body.Set(body ?? string.Empty, _palette.HudText);
@@ -314,6 +391,13 @@ namespace Facet.Game
             _hint.Show(!string.IsNullOrEmpty(hint));
 
             float y = Inset * 0.6f * scale;
+
+            if (hasCounter)
+            {
+                float counterHeight = Height(_counter, inner);
+                Place(_counter.Rect, Inset * scale, y, inner, counterHeight);
+                y += counterHeight + 2f * scale;
+            }
 
             float titleHeight = string.IsNullOrEmpty(title) ? 0f : Height(_title, inner);
             Place(_title.Rect, Inset * scale, y, inner, titleHeight);
@@ -451,7 +535,7 @@ namespace Facet.Game
                 return true;
             }
 
-            if (task.Target.HasValue)
+            if (task.Target.HasValue && task.Step != TutorialStep.TurretCoveringTarget)
             {
                 at = CellCentre(task.Target.Value);
                 return true;
@@ -461,6 +545,7 @@ namespace Facet.Game
             for (int i = 0; i < task.Focus.Length; i++)
             {
                 if (task.Focus[i] == TutorialFocus.Core || task.Focus[i] == TutorialFocus.Gate) continue;
+                if (task.Focus[i] == TutorialFocus.Target && task.Step == TutorialStep.TurretCoveringTarget) continue;
                 if (!TryScreenRect(task, task.Focus[i], building, out Rect rect)) continue;
                 at = rect.center;
                 return true;
@@ -1022,9 +1107,13 @@ namespace Facet.Game
                 case TutorialStep.Acknowledge:
                 case TutorialStep.StartWave:
                 case TutorialStep.ClearWave:
+                case TutorialStep.ClearedWave:
                 case TutorialStep.SelectBelt:
                 case TutorialStep.SelectDrill:
                 case TutorialStep.SelectTurret:
+                case TutorialStep.SelectCutter:
+                case TutorialStep.SelectRotator:
+                case TutorialStep.SelectBuilding:
                     return null;
             }
 
@@ -1077,8 +1166,10 @@ namespace Facet.Game
 
                 case TutorialFocus.Target:
                     if (_feedRoute.Count > 1 && _hasFeedTask && _feedTask.Equals(task))
-                        return WorldRect(PatchAround(_feedRoute[0]), out rect);
+                        return WorldRect(FeedRouteBounds(), out rect);
                     if (!task.Target.HasValue) return false;
+                    if (task.Step == TutorialStep.TurretCoveringTarget)
+                        return WorldRect(ZoneAround(task.Target.Value, 5, 5), out rect);
                     return WorldRect(PatchAround(task.Target.Value), out rect);
 
                 case TutorialFocus.Ghost:
@@ -1093,10 +1184,17 @@ namespace Facet.Game
                         maxY = Math.Max(maxY, cell.Y);
                     }
 
-                    // The whole job in one box: the blueprint, the tile the drag starts on, and the machine the
-                    // line is about where it already stands next to the blueprint (the turret a belt is to feed),
-                    // so nothing the player has to touch is left in the dark.
-                    for (int i = 0; i < task.Ghost.Length; i++) Take(task.Ghost[i].Cell);
+                    // The whole job in one box: the blueprint (including two-tile machines), the tile the drag
+                    // starts on, and the machine the line is about where it already stands next to the blueprint
+                    // (the turret a belt is to feed), so nothing the player has to touch is left in the dark.
+                    for (int i = 0; i < task.Ghost.Length; i++)
+                    {
+                        TutorialGhost g = task.Ghost[i];
+                        Take(g.Cell);
+                        if (_world.Content.TryMachine(g.Build, out MachineDef mDef) &&
+                            MachineFootprint.TrySecond(mDef.Behavior, g.Cell, g.Direction, out Int2 second))
+                            Take(second);
+                    }
                     if (task.Target.HasValue) Take(task.Target.Value);
 
                     TileKind fed = FedTile(building);
@@ -1126,6 +1224,35 @@ namespace Facet.Game
                 default:
                     return _hud != null && _hud.TryFocusRect(focus, building, out rect);
             }
+        }
+
+        /// <summary>The union of the starting ore patch and the entire drag route to the target turret, so
+        /// the spotlight never leaves the player's newly placed turret in the dark.</summary>
+        private RectInt FeedRouteBounds()
+        {
+            RectInt patch = PatchAround(_feedRoute[0]);
+            int minX = patch.xMin, minY = patch.yMin, maxX = patch.xMax - 1, maxY = patch.yMax - 1;
+            for (int i = 0; i < _feedRoute.Count; i++)
+            {
+                Int2 c = _feedRoute[i];
+                if (c.X < minX) minX = c.X;
+                if (c.Y < minY) minY = c.Y;
+                if (c.X > maxX) maxX = c.X;
+                if (c.Y > maxY) maxY = c.Y;
+            }
+            return new RectInt(minX, minY, maxX - minX + 1, maxY - minY + 1);
+        }
+
+        /// <summary>A generous local area around a defended road cell, clamped to the map, so free turret
+        /// placement keeps the surrounding buildable ground lit.</summary>
+        private RectInt ZoneAround(Int2 centre, int radiusX, int radiusY)
+        {
+            MapDefinition map = _world.Map;
+            int minX = Math.Max(0, centre.X - radiusX);
+            int minY = Math.Max(0, centre.Y - radiusY);
+            int maxX = Math.Min(map.Width - 1, centre.X + radiusX);
+            int maxY = Math.Min(map.Height - 1, centre.Y + radiusY);
+            return new RectInt(minX, minY, maxX - minX + 1, maxY - minY + 1);
         }
 
         /// <summary>The tile, or the whole ore patch it is part of: "mine this patch", not "this one square".</summary>
@@ -1234,6 +1361,7 @@ namespace Facet.Game
             _panelBack.Image.raycastTarget = true;   // the popup is solid: a click on it is not a click on the map
             _panelFrame = HudUi.AdoptBorder(ImageNode(_panel, "frame"), _palette.HudAccent, 14f, 2.5f);
 
+            _counter = Label(_panel, "counter", 11f, FontStyle.Bold, wrap: false, tracked: true);
             _title = Label(_panel, "title", TitleSize, FontStyle.Bold, wrap: true, tracked: false);
             _body = Label(_panel, "body", BodySize, FontStyle.Normal, wrap: true, tracked: false);
             _hint = Label(_panel, "hint", BodySize - 3f, FontStyle.Italic, wrap: true, tracked: false);

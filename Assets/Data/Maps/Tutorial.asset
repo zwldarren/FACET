@@ -74,7 +74,7 @@ MonoBehaviour:
   TutorialPrebuilt: []
   TutorialTasks:
   - Step: 8
-    Text: "Enemies come through the GATE. \nStop them before they reach your CORE."
+    Text: "Enemies march from the GATE to your CORE.\nStop them before they reach it."
     Hint: 
     Target: {x: -1, y: -1}
     Ghost: []
@@ -89,7 +89,7 @@ MonoBehaviour:
     Turrets: 0
     Gesture: 0
   - Step: 8
-    Text: "ORE gives you shapes. \nShapes pay for buildings - this is how many you have."
+    Text: "ORE gives you shapes to pay for buildings.\nThis counter shows how many shapes you have."
     Hint: 
     Target: {x: 14, y: 11}
     Ghost: []
@@ -112,7 +112,7 @@ MonoBehaviour:
     StartsWave: 0
     Title: "Pick the belt"
     Focus: 05
-    Reveal: 4
+    Reveal: 20
     AddsOre: []
     AddsGround: []
     Wave: 0
@@ -120,7 +120,7 @@ MonoBehaviour:
     Gesture: 1
   - Step: 1
     Text: "Drag from the ORE into the CORE."
-    Hint: "Start on the ore, let go on the Core."
+    Hint: "Start on the ore, drag into the Core. Right-click deletes any mistake."
     Target: {x: 14, y: 11}
     Ghost:
     - Build: 0
@@ -143,7 +143,7 @@ MonoBehaviour:
     Turrets: 0
     Gesture: 2
   - Step: 8
-    Text: "Each shape that reaches the Core \nadds to your shapes."
+    Text: "Each shape reaching the Core funds buildings.\nRight-click any belt or building to delete it."
     Hint: 
     Target: {x: -1, y: -1}
     Ghost: []
@@ -165,24 +165,9 @@ MonoBehaviour:
     Wave: 0
     Turrets: 0
     Gesture: 0
-  - Step: 8
-    Text: "Right-click a building to delete it."
-    Hint: 
-    Target: {x: -1, y: -1}
-    Ghost: []
-    Opens: 
-    StartsWave: 0
-    Title: "Undo"
-    Focus: 
-    Reveal: 0
-    AddsOre: []
-    AddsGround: []
-    Wave: 0
-    Turrets: 0
-    Gesture: 0
-  - Step: 12
+  - Step: 25
     Text: "Press {key}, then click the glowing tile."
-    Hint: 
+    Hint: "Press {key} to pick the Turret, then click the marked spot beside the new ore."
     Target: {x: 22, y: 3}
     Ghost:
     - Build: 9
@@ -199,8 +184,8 @@ MonoBehaviour:
     Turrets: 0
     Gesture: 1
   - Step: 2
-    Text: "Turrets fire shapes. \nPress 1, then drag from the new ORE into the turret."
-    Hint: "Press 1 first, then start the drag on the ore."
+    Text: "Turrets fire shapes.\nPress 1, then drag from the new ORE into the turret."
+    Hint: "Press 1 first, then drag from the ore into the turret. Right-click deletes mistakes."
     Target: {x: 20, y: 3}
     Ghost:
     - Build: 0
@@ -220,37 +205,22 @@ MonoBehaviour:
     Turrets: 0
     Gesture: 2
   - Step: 8
-    Text: "If this reaches zero, you lose."
+    Text: "Top-left shows Core health and the shape each wave is weak to.\nIf Core health hits zero, you lose."
     Hint: 
     Target: {x: -1, y: -1}
     Ghost: []
     Opens: 
     StartsWave: 0
-    Title: "Core health"
-    Focus: 07
+    Title: "Status & waves"
+    Focus: 070809
     Reveal: 1
     AddsOre: []
     AddsGround: []
     Wave: 0
     Turrets: 0
     Gesture: 0
-  - Step: 8
-    Text: "When the next wave comes, \nand the shape it is weak to."
-    Hint: 
-    Target: {x: -1, y: -1}
-    Ghost: []
-    Opens: 
-    StartsWave: 0
-    Title: "Next wave"
-    Focus: 0809
-    Reveal: 0
-    AddsOre: []
-    AddsGround: []
-    Wave: 0
-    Turrets: 0
-    Gesture: 0
   - Step: 13
-    Text: "Press N, or click this button."
+    Text: "Press N, or click START WAVE."
     Hint: 
     Target: {x: -1, y: -1}
     Ghost: []
@@ -265,7 +235,7 @@ MonoBehaviour:
     Turrets: 0
     Gesture: 1
   - Step: 24
-    Text: "Here they come! \nWatch your turret fire."
+    Text: "Here they come!\nWatch your turret fire."
     Hint: 
     Target: {x: -1, y: -1}
     Ghost: []
@@ -288,8 +258,8 @@ MonoBehaviour:
     Turrets: 0
     Gesture: 0
   - Step: 27
-    Text: "Wave 2 is bigger. \nPress {key} and place a turret next to the road."
-    Hint: 
+    Text: "Wave 2 is bigger.\nPress {key} and place a turret next to the road."
+    Hint: "Place a second turret within range of the red enemy path."
     Target: {x: -1, y: -1}
     Ghost: []
     Opens: 
@@ -303,8 +273,8 @@ MonoBehaviour:
     Turrets: 2
     Gesture: 1
   - Step: 28
-    Text: "Press 1, then drag from the new ORE \ninto your new turret."
-    Hint: "Press 1 first, then start the drag on the ore."
+    Text: "Press 1, then drag from the new ORE\ninto your new turret."
+    Hint: "Press 1 first, then start the drag on the glowing ore."
     Target: {x: 20, y: 11}
     Ghost: []
     Opens: 
@@ -318,7 +288,7 @@ MonoBehaviour:
     Turrets: 2
     Gesture: 2
   - Step: 13
-    Text: "Press N, or click this button."
+    Text: "Press N, or click START WAVE."
     Hint: 
     Target: {x: -1, y: -1}
     Ghost: []
@@ -333,7 +303,7 @@ MonoBehaviour:
     Turrets: 0
     Gesture: 1
   - Step: 24
-    Text: "Two turrets, twice the fire!"
+    Text: "Two turrets, twice the fire!\nClick 1x (or press ]) to speed up."
     Hint: 
     Target: {x: -1, y: -1}
     Ghost: []
@@ -368,8 +338,8 @@ MonoBehaviour:
     Turrets: 0
     Gesture: 0
   - Step: 8
-    Text: "A new area opened on the LEFT, with more ore. \nThe last wave comes from the LEFT gate."
-    Hint: "Use W A S D to move the camera."
+    Text: "A new area opened on the LEFT - the last wave comes from there.\nPan anytime with W A S D."
+    Hint: 
     Target: {x: 2, y: 2}
     Ghost: []
     Opens: 
@@ -382,24 +352,24 @@ MonoBehaviour:
     Wave: 0
     Turrets: 0
     Gesture: 0
-  - Step: 27
-    Text: "Press {key} and place a turret \nnext to the LEFT road."
-    Hint: 
-    Target: {x: -1, y: -1}
+  - Step: 34
+    Text: "Press {key} and place a turret\nnext to the LEFT road."
+    Hint: "Place a turret on the left side, within range of the left road."
+    Target: {x: 2, y: 7}
     Ghost: []
     Opens: 
     StartsWave: 0
     Title: "Guard the left"
-    Focus: 0502
+    Focus: 0503
     Reveal: 0
     AddsOre: []
     AddsGround: []
     Wave: 0
-    Turrets: 3
+    Turrets: 0
     Gesture: 1
   - Step: 28
-    Text: "Press 1, then drag from the left ORE \ninto your new turret."
-    Hint: "Press 1 first, then start the drag on the ore."
+    Text: "Press 1, then drag from the left ORE\ninto your new turret."
+    Hint: "Press 1 first, then start the drag on the left ore."
     Target: {x: 2, y: 2}
     Ghost: []
     Opens: 
@@ -413,7 +383,7 @@ MonoBehaviour:
     Turrets: 3
     Gesture: 2
   - Step: 13
-    Text: "Press N, or click this button."
+    Text: "Press N, or click START WAVE."
     Hint: 
     Target: {x: -1, y: -1}
     Ghost: []
@@ -428,14 +398,14 @@ MonoBehaviour:
     Turrets: 0
     Gesture: 1
   - Step: 14
-    Text: "Here they come. \nWatch your turrets fire!"
+    Text: "Here they come.\nWatch your turrets hold both sides!"
     Hint: 
     Target: {x: -1, y: -1}
     Ghost: []
     Opens: 
     StartsWave: 0
     Title: "Defend!"
-    Focus: 01
+    Focus: 
     Reveal: 0
     AddsOre: []
     AddsGround: []

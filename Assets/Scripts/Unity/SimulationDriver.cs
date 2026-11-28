@@ -91,6 +91,13 @@ namespace Facet.Game
         /// <summary>Reset on every map, because each map teaches its own lesson.</summary>
         private TutorialCamera _tutorialCamera;
 
+        /// <summary>Last observed terrain version and drawn bounds for coached maps, so revealing a new room
+        /// mid-run glides the camera to bring it clear of the left-column coach popup.</summary>
+        private int _seenTerrainVersion = -1;
+        private bool _hasSeenDrawnBounds;
+        private Int2 _seenDrawnMin;
+        private Int2 _seenDrawnMax;
+
         /// <summary>Tiles of empty room the coached level's framing leaves left of the map, where the coach's
         /// popup sits, so the popup covers neither the map nor the HUD.</summary>
         private const float CoachRoomTiles = 12f;
@@ -225,6 +232,8 @@ namespace Facet.Game
             // A digit the lesson keeps dead gets a word rather than silence.
             if (_hud != null && _input.LockedPressed.HasValue)
                 _hud.NoticeLocked(_input.LockedPressed.Value);
+            if (_hud != null && _input.RestartArmedNotice)
+                _hud.NoticeRestartArmed();
 
             // Both arrow views fold past the boxes the HUD drew, so they follow the card's two kinds of
             // growth. One frame of lag, like the pointer's: a card the arrows do not know about is a place an
@@ -268,8 +277,7 @@ namespace Facet.Game
             if (World.Status == GameStatus.Won && _input.StartWaveRequested)
             {
                 _input.ConsumeOneShots();
-                if (Campaign.EnterNext()) LoadMap();
-                else World.RequestRestart();
+                AdvanceCampaign();
             }
 
             InputCommand cmd = _input.Snapshot();
@@ -287,7 +295,10 @@ namespace Facet.Game
                 World.Tick(cmd);
                 _progressMetrics?.AfterTick(World, cmd.RestartPressed || World.TickCount < beforeTick);
                 if (cmd.RestartPressed || World.TickCount < beforeTick)
+                {
                     for (int view = 0; view < _views.Count; view++) _views[view].Rebind(World);
+                    FrameStartView();
+                }
                 _input.ConsumeOneShots();
                 cmd = _input.Snapshot();
             }
@@ -314,6 +325,10 @@ namespace Facet.Game
                     _hud != null && _hud.InfoGrown, _hud != null ? _hud.InfoExtra : 0f,
                     _hud != null ? _hud.BarTiles : HudLayout.BarTiles,
                     cmd.BuildHeld, Time.unscaledTime);
+            }
+            else if (World.Tutorial.Coached && _rig != null)
+            {
+                TrackCoachedRoomReveal();
             }
 
             // Publish the frame views draw in, written once after the tick loop and the WorldPerPixel
@@ -416,6 +431,14 @@ namespace Facet.Game
             SetRunHeld(true);
         }
 
+        /// <summary>Move on to the next map of the campaign, or restart the last map when the campaign is spent.
+        /// Used by both the N key and the coach popup's victory button.</summary>
+        public void AdvanceCampaign()
+        {
+            if (Campaign.EnterNext()) LoadMap();
+            else World.RequestRestart();
+        }
+
         /// <summary>The world is <em>replaced</em> rather than reset: a world is one run, sized and fixed by
         /// its map, so a new map is a new world built from its own data with the same content table. The views
         /// rebind rather than rebuild, their meshes and sprites being the same objects either way.</summary>
@@ -451,7 +474,8 @@ namespace Facet.Game
             if (_hud != null)
                 _hud.Initialize(World, palette, Campaign, _input.RequestSelect, _input.RequestRotate, Catalog,
                     _input.RequestFilter, Clock, OpenMenu);
-            if (_coach != null) _coach.Initialize(World, _hud, _camera, palette);
+            if (_coach != null)
+                _coach.Initialize(World, _hud, _camera, palette, AdvanceCampaign, () => Campaign.HasNext);
 
             int waves = World.Waves.TotalWaves;
             Debug.Log("FACET: loaded map " + (Campaign.MapIndex + 1) + " of " + Campaign.MapCount +
@@ -527,7 +551,7 @@ namespace Facet.Game
 
             // The coach over the HUD: it boxes the HUD's own pieces, so it is built after them.
             _coach = AddView<TutorialCoachView>("TutorialCoach");
-            _coach.Initialize(World, _hud, _camera, palette);
+            _coach.Initialize(World, _hud, _camera, palette, AdvanceCampaign, () => Campaign.HasNext);
             _guide.TargetResolver = _coach.ResolveGuideTarget;
 
             _rig = _camera.GetComponent<CameraRig>();
@@ -560,13 +584,43 @@ namespace Facet.Game
         {
             if (_rig == null || World == null || !World.Tutorial.Coached) return;
 
-            if (!World.Terrain.TryDrawnBounds(out Int2 min, out Int2 max))
+            _seenTerrainVersion = World.Terrain.Version;
+            _hasSeenDrawnBounds = World.Terrain.TryDrawnBounds(out _seenDrawnMin, out _seenDrawnMax);
+            if (!_hasSeenDrawnBounds)
             {
                 _rig.FrameWholeMap(World.Map.Width, World.Map.Height, CoachRoomTiles);
                 return;
             }
 
-            _rig.FrameRect(min.X, min.Y, max.X + 1, max.Y + 1, CoachRoomTiles);
+            _rig.FrameRect(_seenDrawnMin.X, _seenDrawnMin.Y, _seenDrawnMax.X + 1, _seenDrawnMax.Y + 1,
+                CoachRoomTiles);
+        }
+
+        /// <summary>When a coached tutorial opens a new area mid-run (such as the west room in Tutorial),
+        /// smoothly glide the camera so the newly revealed room sits clear of the left-hand coach popup.</summary>
+        private void TrackCoachedRoomReveal()
+        {
+            if (World.Terrain.Version == _seenTerrainVersion) return;
+            _seenTerrainVersion = World.Terrain.Version;
+
+            if (!World.Terrain.TryDrawnBounds(out Int2 min, out Int2 max)) return;
+
+            bool grew = !_hasSeenDrawnBounds
+                || min.X < _seenDrawnMin.X || max.X > _seenDrawnMax.X
+                || min.Y < _seenDrawnMin.Y || max.Y > _seenDrawnMax.Y;
+
+            Int2 prevMin = _seenDrawnMin;
+            Int2 prevMax = _seenDrawnMax;
+            _seenDrawnMin = min;
+            _seenDrawnMax = max;
+            _hasSeenDrawnBounds = true;
+
+            if (!grew) return;
+
+            // Focus the side that just opened so its gate and ore slide cleanly right of the coach column.
+            float revealMinX = min.X < prevMin.X ? min.X : (max.X > prevMax.X ? prevMax.X : min.X);
+            float revealMaxX = min.X < prevMin.X ? prevMin.X : max.X + 1;
+            _rig.GlideToReveal(revealMinX, min.Y, revealMaxX, max.Y + 1);
         }
 
         private T AddView<T>(string viewName) where T : Component

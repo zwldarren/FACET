@@ -109,6 +109,23 @@ namespace Facet.Game
             _autoGlide = true;
         }
 
+        /// <summary>Smoothly pan a newly revealed tutorial room into the open area right of the coach column,
+        /// keeping the comfortable zoom so the tiles stay easy to click and drag.</summary>
+        public void GlideToReveal(float minX, float minY, float maxX, float maxY)
+        {
+            if (_camera == null || _grid == null) return;
+
+            float scale = HudLayout.Scale(Screen.height);
+            float screenW = Mathf.Max(1f, Screen.width);
+            float leftMargin = (HudLayout.Margin + HudLayout.StatusWidth + 24f) * scale;
+            float leftFrac = Mathf.Clamp(leftMargin / screenW, 0f, 0.45f);
+            float halfW = _targetZoom * Mathf.Max(0.1f, _camera.aspect);
+
+            float camX = minX + halfW * (1f - 2f * leftFrac);
+            float camY = (minY + maxY) * 0.5f;
+            GlideTo(new Vector2(camX, camY));
+        }
+
         /// <summary>Show the whole map at once, centred, as large as it fits with a margin for the HUD: the tutorial
         /// level is small on purpose, and at the campaign's zoom it would be a postage stamp in the middle of the
         /// screen. Cuts rather than glides - it is the view the level opens on. <c>C</c> still returns to the

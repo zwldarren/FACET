@@ -274,9 +274,11 @@ namespace Facet.Game
 
             if (ghosts.Length == 0)
             {
-                // Introductions describe an area; only an action lesson marks a precise start tile.
+                // Introductions and open-zone turret placements describe an area, not one exact click tile.
                 // Keep the off-screen locator, but leave on-screen area emphasis to the coach.
-                if (World.Tutorial.Coached && task.Step == TutorialStep.Acknowledge) return;
+                if (World.Tutorial.Coached &&
+                    (task.Step == TutorialStep.Acknowledge || task.Step == TutorialStep.TurretCoveringTarget))
+                    return;
                 if (World.Tutorial.Coached) AppendCoachGlow(task);
                 AppendFallbackFrame(_seenTarget);
                 return;

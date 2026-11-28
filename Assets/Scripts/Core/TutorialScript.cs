@@ -161,6 +161,11 @@ namespace Facet.Core
 
         /// <summary>Any turret holds a round the coming wave is weak to.</summary>
         AnyTurretHoldsWaveShape = 33,
+
+        /// <summary>A turret stands within its firing range of <see cref="TutorialTask.Target"/>. Gives the
+        /// player full placement freedom near a defended road while still guaranteeing the gun actually covers
+        /// the side of the map the lesson is about.</summary>
+        TurretCoveringTarget = 34,
     }
 
     /// <summary>The mouse action a coached line acts out beside its spot: a small mouse that clicks, or
@@ -540,6 +545,7 @@ namespace Facet.Core
                 case TutorialStep.ArmedTurretCount:
                 case TutorialStep.TwoTurretsArmed:
                 case TutorialStep.AnyTurretHoldsWaveShape:
+                case TutorialStep.TurretCoveringTarget:
                     building = BuildKind.Turret;
                     return true;
 

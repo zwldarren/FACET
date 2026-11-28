@@ -338,7 +338,8 @@ namespace Facet.Game
                 bool hasTarget = row.Target.x >= 0 && row.Target.y >= 0;
                 tasks[i] = new TutorialTask(row.Step, row.Text,
                     hasTarget ? new Int2(row.Target.x, row.Target.y) : (Int2?)null,
-                    row.Opens, false, row.Hint, null, row.Title, row.Focus);
+                    row.Opens, false, row.Hint, GhostOf(row.Ghost), row.Title, row.Focus,
+                    turrets: row.Turrets, gesture: row.Gesture);
             }
 
             return new TutorialScript(null, tasks, coached: true, spotlight: true);
@@ -674,7 +675,8 @@ namespace Facet.Game
                || step == TutorialStep.PlaceRotator
                || step == TutorialStep.LoadWaveShape
                || step == TutorialStep.PlaceTurretAtTarget
-               || step == TutorialStep.ArmTurretAtTarget;
+               || step == TutorialStep.ArmTurretAtTarget
+               || step == TutorialStep.TurretCoveringTarget;
 
         private static bool LongerThanCard(string line, bool coached)
             => line != null && line.Length > (coached ? CoachedTextBudget : TutorialTextBudget);

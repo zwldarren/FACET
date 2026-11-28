@@ -47,8 +47,11 @@ namespace Facet.Game
         private int _gearSteps;
         private bool _startWaveRequested;
         private bool _restartRequested;
+        private float _restartArmedUntil;
         private bool _primaryReleased;
         private int _rotateSteps;
+
+        private const float RestartConfirmSeconds = 3f;
 
         /// <summary>The sorter picker's one-shot, with the cell it is about: the cell travels in the
         /// command's own <see cref="InputCommand.FilterCell"/>, which is the field
@@ -82,6 +85,10 @@ namespace Facet.Game
         /// this run's to explain.</summary>
         public BuildKind? LockedPressed { get; private set; }
 
+        /// <summary>True on the frame the player tapped R during active play, arming restart for a second press
+        /// so a stray key near E/W/D cannot wipe the factory on a single misfire.</summary>
+        public bool RestartArmedNotice { get; private set; }
+
         /// <summary>True exactly once after P was pressed. Cleared by the call.</summary>
         public bool ConsumePauseToggle()
         {
@@ -110,6 +117,7 @@ namespace Facet.Game
         public void Sample(Camera camera, SimWorld world, bool pointerOverHud = false)
         {
             LockedPressed = null;
+            RestartArmedNotice = false;
 
             var keyboard = Keyboard.current;
             if (keyboard != null)
@@ -151,7 +159,20 @@ namespace Facet.Game
                 if (keyboard.spaceKey.wasPressedThisFrame) _pauseToggleRequested = true;
                 if (keyboard.pKey.wasPressedThisFrame) _pauseToggleRequested = true;
                 if (keyboard.nKey.wasPressedThisFrame) _startWaveRequested = true;
-                if (keyboard.rKey.wasPressedThisFrame) _restartRequested = true;
+                if (keyboard.rKey.wasPressedThisFrame)
+                {
+                    if (world.Status != GameStatus.Playing || world.Paused ||
+                        Time.unscaledTime <= _restartArmedUntil)
+                    {
+                        _restartRequested = true;
+                        _restartArmedUntil = 0f;
+                    }
+                    else
+                    {
+                        _restartArmedUntil = Time.unscaledTime + RestartConfirmSeconds;
+                        RestartArmedNotice = true;
+                    }
+                }
 
                 // [ and ] step the speed gear down and up.
                 if (keyboard.leftBracketKey.wasPressedThisFrame) _gearSteps--;

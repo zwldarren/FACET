@@ -303,12 +303,12 @@ MonoBehaviour:
     - Step: 8
       Text: "Hops one tile over water or another belt. Square ore sits across the river. A full square banks like a full circle - any complete shape is money."
       Hint: 
-      Target: {x: -1, y: -1}
+      Target: {x: 31, y: 11}
       Ghost: []
       Opens: 05
       StartsWave: 0
       Title: 'New: Pipe'
-      Focus: 0d05
+      Focus: 0d0503
       Reveal: 0
       AddsOre: []
       AddsGround: []

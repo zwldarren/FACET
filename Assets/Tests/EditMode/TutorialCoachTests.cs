@@ -190,6 +190,68 @@ namespace Facet.Tests
             Assert.AreEqual(BuildKind.Belt, TutorialScript.RequiredBuilding(TutorialStep.SelectBelt));
             Assert.AreEqual(BuildKind.Turret, TutorialScript.RequiredBuilding(TutorialStep.SelectTurret));
             Assert.AreEqual(BuildKind.Turret, TutorialScript.RequiredBuilding(TutorialStep.PlaceTurret));
+            Assert.AreEqual(BuildKind.Turret, TutorialScript.RequiredBuilding(TutorialStep.TurretCoveringTarget));
+        }
+
+        [Test]
+        public void APausedWorld_StillAdvancesAnAcknowledgePopup()
+        {
+            SimWorld world = World(true, Line(TutorialStep.Acknowledge), Line(TutorialStep.PlaceDrill));
+            world.Paused = true;
+
+            int ticksBefore = world.TickCount;
+            world.RequestTutorialNext();
+            world.Tick(InputCommand.None);
+
+            Assert.AreEqual(1, world.Tutorial.StepsCompleted, "NEXT works even while paused");
+            Assert.AreEqual(ticksBefore, world.TickCount, "and the simulation stayed paused");
+        }
+
+        [Test]
+        public void TurretCoveringTarget_RequiresAGunInRangeOfTheTarget()
+        {
+            var defended = new Int2(2, 7);
+            var task = new TutorialTask(TutorialStep.TurretCoveringTarget, "guard left", defended, null, false);
+            SimWorld world = World(true, task);
+
+            // Place a turret far away (distance > 7): must not pass.
+            Sim.Place(world, BuildKind.Turret, new Int2(15, 7), Dir.East);
+            world.Tick(InputCommand.None);
+            Assert.AreEqual(0, world.Tutorial.StepsCompleted, "a distant turret does not cover the target");
+
+            // Place a turret within range 7 of (2, 7): must pass.
+            Sim.Place(world, BuildKind.Turret, new Int2(6, 4), Dir.East);
+            world.Tick(InputCommand.None);
+            Assert.AreEqual(1, world.Tutorial.StepsCompleted, "a turret in firing range covers the target");
+        }
+
+        [Test]
+        public void ClockRunsTutorial_HoldsCountdownDuringSetup_AndRunsDuringClearWave()
+        {
+            MapDefinition rig = Sim.RigMap();
+            var waves = new[]
+            {
+                new WaveDefinition(30f, new SpawnGroup(EnemyKind.Runner, 1, 0, 1f, 1f, Sim.Circle)),
+            };
+            var script = new TutorialScript(new[] { BuildKind.Belt, BuildKind.Turret }, new[]
+            {
+                Line(TutorialStep.Acknowledge),
+                Line(TutorialStep.ClearWave),
+            }, coached: true, clockRuns: true);
+
+            var map = new MapDefinition("clock-runs", rig.Width, rig.Height, rig.StartShapes,
+                rig.Patches, rig.SpawnPoints, waves, rig.Terrain, rig.CoreCell, Operators.All, rig.Seed, 0, script);
+            var world = new SimWorld(map, new SimConfig());
+
+            Assert.IsTrue(world.TryPlaceBelt(new Int2(2, 2), Dir.East));
+            Sim.Tick(world, 2);
+            float held = world.Waves.IntermissionRemaining;
+            Sim.Tick(world, 60);
+            Assert.AreEqual(held, world.Waves.IntermissionRemaining, "countdown waits while reading Acknowledge");
+
+            world.RequestTutorialNext();
+            Sim.Tick(world, 30);
+            Assert.Less(world.Waves.IntermissionRemaining, held, "countdown runs once on ClearWave");
         }
     }
 }
