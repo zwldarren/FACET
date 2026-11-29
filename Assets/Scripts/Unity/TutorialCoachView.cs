@@ -237,7 +237,7 @@ namespace Facet.Game
             if (keyboard == null) return;
 
             bool enter = keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame;
-            if (enter && tutorial.WaitsForAcknowledge) _world.RequestTutorialNext();
+            if (enter && tutorial.CanAcknowledge) _world.RequestTutorialNext();
         }
 
         private void PressButton() => _buttonAction?.Invoke();
@@ -271,6 +271,11 @@ namespace Facet.Game
                 button = tutorial.Count == 1
                     ? "GOT IT  ·  Enter"
                     : index == tutorial.Count - 1 ? "FINISH  ·  Enter" : "NEXT  ·  Enter";
+                _buttonAction = _world.RequestTutorialNext;
+            }
+            else if (task.Step == TutorialStep.AnyTurretHoldsWaveShape)
+            {
+                button = "GOT IT  ·  Enter";
                 _buttonAction = _world.RequestTutorialNext;
             }
             else if (task.Step == TutorialStep.StartWave)

@@ -121,6 +121,13 @@ namespace Facet.Core
         /// <summary>Is the current line an explanation waiting for the player's "next"?</summary>
         public bool WaitsForAcknowledge => Active && !Complete && Current.Step == TutorialStep.Acknowledge;
 
+        /// <summary>May the player advance the current line manually with the popup's button (or Enter)? True for
+        /// pure explanations and for open-ended setup checks (<see cref="TutorialStep.AnyTurretHoldsWaveShape"/>)
+        /// that also offer a manual dismiss button so the card can never trap the player.</summary>
+        public bool CanAcknowledge => Active && !Complete
+            && (Current.Step == TutorialStep.Acknowledge
+                || Current.Step == TutorialStep.AnyTurretHoldsWaveShape);
+
         /// <summary>Is the current line waiting for the player to call the wave? The HUD's wave button reads it:
         /// a held wave is normally not startable, but this line is exactly the one that asks for the press.</summary>
         public bool WaitsForWaveCall => Active && !Complete && Current.Step == TutorialStep.StartWave;
@@ -148,11 +155,11 @@ namespace Facet.Core
             }
         }
 
-        /// <summary>The player pressed the popup's button. Kept only while the current line is an explanation,
-        /// so an early press cannot be banked against a later one.</summary>
+        /// <summary>The player pressed the popup's button. Kept only while the current line accepts a manual
+        /// dismiss, so an early press cannot be banked against a later one.</summary>
         public void Acknowledge()
         {
-            if (WaitsForAcknowledge) _acknowledged = true;
+            if (CanAcknowledge) _acknowledged = true;
         }
 
         /// <summary>A wave was asked for this tick. Kept only while the current line is the one that asks.</summary>
@@ -190,7 +197,7 @@ namespace Facet.Core
             // a clock nobody is left to arm. The clock banks a release granted while a wave is still being
             // fought (<see cref="WaveDirector.ReleaseWait"/>), so a cue ticked mid-wave calls the wave that
             // follows it rather than being swallowed.
-            if (task.StartsWave || Complete) _waves.ReleaseWait();
+            if (task.StartsWave || (Complete && !_script.ClockRuns)) _waves.ReleaseWait();
         }
 
         /// <summary>Would this building be placeable under the lesson? True for every kind on a map with no
@@ -357,7 +364,7 @@ namespace Facet.Core
                     return loadedGuns >= 2;
 
                 case TutorialStep.AnyTurretHoldsWaveShape:
-                    return AnyTurretHoldsWaveShape();
+                    return _acknowledged || AnyTurretHoldsWaveShape();
 
                 case TutorialStep.TurretCoveringTarget:
                     return HasTurretCoveringTarget();

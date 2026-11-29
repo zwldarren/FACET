@@ -81,35 +81,37 @@ namespace Facet.Tests
             Until(world, 4, 600);                                               // the belt on ore mines, and banks
 
             Assert.IsFalse(world.Terrain.HasOre(SecondVein), "the second patch waits for the turret");
-            Next(world);                                                        // 4: "+1 shape!" + undo tip
+            Next(world);                                                        // 4: "+1 shape!"
+            Assert.IsFalse(world.Terrain.HasOre(SecondVein), "still held while reading Undo");
+            Next(world);                                                        // 5: "Undo"
             Assert.IsTrue(world.Terrain.HasOre(SecondVein), "and is laid when the turret lesson starts");
 
             world.Tick(Gesture.Select(BuildKind.Turret));
-            Sim.Place(world, BuildKind.Turret, new Int2(22, 3), Dir.East);      // 5: PlaceTurretAtTarget
-            Until(world, 6, 2);                                                 // turret placed at blueprint
-            Sim.Drag(world, SecondVein, new Int2(22, 3));                       // 6: ore into the turret
-            Until(world, 7, 600);                                               // turret loaded
-            Next(world);                                                        // 7: status card (Core health + next wave)
+            Sim.Place(world, BuildKind.Turret, new Int2(22, 3), Dir.East);      // 6: PlaceTurretAtTarget
+            Until(world, 7, 2);                                                 // turret placed at blueprint
+            Sim.Drag(world, SecondVein, new Int2(22, 3));                       // 7: ore into the turret
+            Until(world, 8, 600);                                               // turret loaded
+            Next(world);                                                        // 8: status card (Core health + next wave)
 
             Assert.IsTrue(world.Tutorial.WaitsForWaveCall);
             Sim.Tick(world, 300);
             Assert.AreEqual(0, world.Enemies.AliveCount, "nothing comes until the player calls the wave");
 
-            world.Tick(new InputCommand(startWavePressed: true));               // 8: Start wave 1
-            Until(world, 9, 2);                                                 // wave 1 called
+            world.Tick(new InputCommand(startWavePressed: true));               // 9: Start wave 1
+            Until(world, 10, 2);                                                // wave 1 called
             Assert.IsFalse(world.Terrain.HasOre(SouthVein), "the south vein waits for wave 1 to be cleared");
-            Until(world, 10, 30 * 120);                                         // 9: cleared wave 1 -> second vein
+            Until(world, 11, 30 * 120);                                         // 10: cleared wave 1 -> second vein
             Assert.AreEqual(100f, world.Core.Hp, 0f, "one turret holds the first wave untouched");
             Assert.IsTrue(world.Terrain.HasOre(SouthVein), "and the lesson lays the vein the second gun feeds on");
 
-            Sim.Place(world, BuildKind.Turret, new Int2(23, 11), Dir.East);     // 10: a second turret, anywhere
-            Until(world, 11, 2);
-            Sim.Drag(world, SouthVein, new Int2(23, 11));                       // 11: and its feed
-            Until(world, 12, 600);                                              // both chambers have a round
+            Sim.Place(world, BuildKind.Turret, new Int2(23, 11), Dir.East);     // 11: a second turret, anywhere
+            Until(world, 12, 2);
+            Sim.Drag(world, SouthVein, new Int2(23, 11));                       // 12: and its feed
+            Until(world, 13, 600);                                              // both chambers have a round
 
-            world.Tick(new InputCommand(startWavePressed: true));               // 12: Start wave 2
-            Until(world, 13, 2);                                                // wave 2 called
-            Until(world, 14, 30 * 180);                                         // 13: cleared wave 2 -> the left opens
+            world.Tick(new InputCommand(startWavePressed: true));               // 13: Start wave 2
+            Until(world, 14, 2);                                                // wave 2 called
+            Until(world, 15, 30 * 180);                                         // 14: cleared wave 2 -> the left opens
             Assert.AreEqual(100f, world.Core.Hp, 0f, "two turrets hold the second wave untouched");
             Assert.AreEqual(TerrainKind.Ore, world.Terrain.KindAt(WestVein),
                 "the west room the map was authored without is now floor, with a vein in it");
@@ -121,17 +123,17 @@ namespace Facet.Tests
             Assert.IsTrue(world.Terrain.HasOre(WestVein), "the vein is there to mine");
             Assert.AreEqual(0, world.Enemies.AliveCount);
 
-            Next(world);                                                        // 14: "New area": the left gate
+            Next(world);                                                        // 15: "New area": the left gate
             Assert.AreEqual(TutorialStep.TurretCoveringTarget, world.Tutorial.Current.Step,
                 "guarding the left requires a turret that actually covers the left road");
-            Sim.Place(world, BuildKind.Turret, new Int2(6, 4), Dir.East);       // 15: covers (2, 7) within range 7
-            Until(world, 16, 2);
-            Sim.Drag(world, new Int2(3, 3), new Int2(6, 4));                    // 16: its feed from the new vein
+            Sim.Place(world, BuildKind.Turret, new Int2(6, 4), Dir.East);       // 16: covers (2, 7) within range 7
+            Until(world, 17, 2);
+            Sim.Drag(world, new Int2(3, 3), new Int2(6, 4));                    // 17: its feed from the new vein
             Assert.IsTrue(world.Belts.Has(new Int2(6, 3)), "the run turns up into the turret");
-            Until(world, 17, 600);                                              // all three armed
+            Until(world, 18, 600);                                              // all three armed
 
-            world.Tick(new InputCommand(startWavePressed: true));               // 17: Start wave 3
-            Until(world, 18, 2);                                                // wave 3 called
+            world.Tick(new InputCommand(startWavePressed: true));               // 18: Start wave 3
+            Until(world, 19, 2);                                                // wave 3 called
 
             for (int i = 0; i < 30 * 180 && world.Status == GameStatus.Playing; i++) world.Tick(InputCommand.None);
             Assert.AreEqual(GameStatus.Won, world.Status, "the lesson's three waves are the run");

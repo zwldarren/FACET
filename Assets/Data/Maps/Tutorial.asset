@@ -143,14 +143,29 @@ MonoBehaviour:
     Turrets: 0
     Gesture: 2
   - Step: 8
-    Text: "Each shape reaching the Core funds buildings.\nRight-click any belt or building to delete it."
+    Text: "Each shape reaching the Core funds buildings."
+    Hint: 
+    Target: {x: -1, y: -1}
+    Ghost: []
+    Opens: 
+    StartsWave: 0
+    Title: "+1 shape!"
+    Focus: 06
+    Reveal: 0
+    AddsOre: []
+    AddsGround: []
+    Wave: 0
+    Turrets: 0
+    Gesture: 0
+  - Step: 8
+    Text: "Right-click any belt or building to delete it."
     Hint: 
     Target: {x: -1, y: -1}
     Ghost: []
     Opens: 09
     StartsWave: 0
-    Title: "+1 shape!"
-    Focus: 06
+    Title: "Undo"
+    Focus: 
     Reveal: 0
     AddsOre:
     - Cell: {x: 19, y: 2}

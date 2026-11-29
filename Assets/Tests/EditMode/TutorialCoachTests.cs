@@ -253,5 +253,42 @@ namespace Facet.Tests
             Sim.Tick(world, 30);
             Assert.Less(world.Waves.IntermissionRemaining, held, "countdown runs once on ClearWave");
         }
+
+        [Test]
+        public void AnyTurretHoldsWaveShape_CanBeDismissedManually_WithoutSpawningWaveEarly()
+        {
+            MapDefinition rig = Sim.RigMap();
+            var waves = new[]
+            {
+                new WaveDefinition(60f, new SpawnGroup(EnemyKind.Runner, 1, 0, 1f, 1f, Sim.Circle)),
+            };
+            var script = new TutorialScript(new[] { BuildKind.Belt, BuildKind.Turret }, new[]
+            {
+                Line(TutorialStep.Acknowledge),
+                Line(TutorialStep.AnyTurretHoldsWaveShape),
+            }, coached: true, clockRuns: true);
+
+            var map = new MapDefinition("manual-dismiss", rig.Width, rig.Height, rig.StartShapes,
+                rig.Patches, rig.SpawnPoints, waves, rig.Terrain, rig.CoreCell, Operators.All, rig.Seed, 0, script);
+            var world = new SimWorld(map, new SimConfig());
+
+            world.RequestTutorialNext();
+            world.Tick(InputCommand.None);
+            Assert.AreEqual(TutorialStep.AnyTurretHoldsWaveShape, world.Tutorial.Current.Step);
+            Assert.IsTrue(world.Tutorial.CanAcknowledge);
+
+            // Dismissing before placing any building completes the popup without spawning Wave 1 immediately.
+            world.RequestTutorialNext();
+            world.Tick(InputCommand.None);
+            Assert.IsTrue(world.Tutorial.Complete);
+            Assert.AreEqual(0, world.Waves.CurrentWave, "dismissing before building keeps Wave 1 waiting");
+            Assert.AreEqual(WavePhase.Held, world.Waves.Phase);
+
+            // Placing a building then arms the 60s countdown normally.
+            Assert.IsTrue(world.TryPlaceBelt(new Int2(2, 2), Dir.East));
+            Sim.Tick(world, 30);
+            Assert.AreEqual(WavePhase.Intermission, world.Waves.Phase);
+            Assert.Less(world.Waves.IntermissionRemaining, 60f);
+        }
     }
 }

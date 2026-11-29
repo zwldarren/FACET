@@ -188,7 +188,7 @@ namespace Facet.Core
                 if (Status == GameStatus.Playing && _tutorialNextRequested)
                 {
                     _tutorialNextRequested = false;
-                    if (Tutorial.WaitsForAcknowledge)
+                    if (Tutorial.CanAcknowledge)
                     {
                         Tutorial.Acknowledge();
                         int linesBeforePause = Tutorial.StepsCompleted;
@@ -197,7 +197,7 @@ namespace Facet.Core
                             LayLessonGround(linesBeforePause, Tutorial.StepsCompleted);
                         Waves.HoldEveryWait = Tutorial.GatesWaves;
                     }
-                    if (Research.Lesson != null && Research.Lesson.WaitsForAcknowledge)
+                    if (Research.Lesson != null && Research.Lesson.CanAcknowledge)
                     {
                         Research.Acknowledge();
                         Research.Step(Waves.Cleared, Waves.Phase == WavePhase.Running);
