@@ -14,7 +14,7 @@ namespace Facet.Game
     public sealed class ProgressMetricsReporter : MonoBehaviour
     {
         private readonly ProgressMetricsState _state = new ProgressMetricsState();
-        private readonly string _session = Guid.NewGuid().ToString("N").Substring(0, 10);
+        private string _session;
         private SimWorld _world;
         private long _readEvents;
         private int _lastTick;
@@ -27,6 +27,11 @@ namespace Facet.Game
         [DllImport("__Internal")]
         private static extern void FacetAnalyticsPost(string url, string body);
 #endif
+
+        public void Bind(string sessionId)
+        {
+            _session = sessionId;
+        }
 
         private void Awake()
         {

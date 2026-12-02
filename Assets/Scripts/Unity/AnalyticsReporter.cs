@@ -27,8 +27,8 @@ namespace Facet.Game
         private readonly MatchRateTracker _tracker = new MatchRateTracker();
         private readonly StoppageTracker _stoppages = new StoppageTracker();
 
-        /// <summary>One id per page load, so the rows of one player's session can be told apart from
-        /// another's without knowing anything about who they are.</summary>
+        /// <summary>One id per page load, shared by both analytics reporters so all four metrics can be
+        /// joined without knowing anything about who the player is.</summary>
         private string _session;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -44,6 +44,8 @@ namespace Facet.Game
             _driver = driver;
             if (_session == null) _session = Guid.NewGuid().ToString("N").Substring(0, 10);
         }
+
+        public string SessionId => _session;
 
         private void LateUpdate()
         {

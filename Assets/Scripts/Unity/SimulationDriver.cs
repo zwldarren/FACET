@@ -171,9 +171,11 @@ namespace Facet.Game
 
             if (autoCreateViews) BuildViews();
 
-            // The matched-round analytics: a reader of the world, like the views, sending one row per wave.
-            gameObject.AddComponent<AnalyticsReporter>().Bind(this);
+            // Both reporters share one page-load session so the four forms describe the same player run.
+            var analytics = gameObject.AddComponent<AnalyticsReporter>();
+            analytics.Bind(this);
             _progressMetrics = gameObject.AddComponent<ProgressMetricsReporter>();
+            _progressMetrics.Bind(analytics.SessionId);
         }
 
         private void Update()
