@@ -17,7 +17,7 @@ namespace Facet.Core
         /// <summary>Plain buildable ground: belts and every machine belong here.</summary>
         Ground = 0,
 
-        /// <summary>A shape patch in the ground. A drill mines it, transport crosses it, and it is what a
+        /// <summary>A shape patch in the ground. Belts laid on it mine it, and it is what a
         /// chain is built around. Which mineral it yields is <see cref="TerrainField.OreAt"/>.</summary>
         Ore = 1,
 
@@ -57,14 +57,14 @@ namespace Facet.Core
         /// <summary>
         /// True where transport may be laid. Agrees with <see cref="Walkable"/> today but is its own rule:
         /// "a belt may cross it" and "a walker may stand on it" are two questions - a vein takes a belt
-        /// because a drill has to push onto a tile <em>beside</em> itself.
+        /// because belts mine ore directly.
         /// </summary>
         public static bool AllowsBelt(this TerrainKind kind)
             => kind == TerrainKind.Ground || kind == TerrainKind.Ore;
 
         /// <summary>
-        /// True where a machine other than a drill may stand. Ore is the exception, handled one level up
-        /// in <see cref="TerrainField.CanPlaceMachine"/>: a patch only ever wants the drill that mines it.
+        /// True where a machine may stand. Ore is reserved for mining belts, handled by
+        /// <see cref="TerrainField.CanPlaceMachine"/>.
         /// </summary>
         public static bool AllowsMachine(this TerrainKind kind) => kind == TerrainKind.Ground;
 

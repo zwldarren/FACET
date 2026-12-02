@@ -101,7 +101,7 @@ namespace Facet.Tests
         {
             // The invariant the overlap bug broke, asserted for every pool this file builds rather than
             // only the biggest: an item outside the eighty, or a quadrant that is not one of the three, is
-            // a shape no drill can mine, no sorter can name and no wave can legally demand.
+            // a shape no belt can mine, no sorter can name and no wave can legally demand.
             Quad[][] mineralLists = { CircleOnly, BothMinerals, new[] { Quad.Square }, new Quad[0] };
             Operators[] ladders =
             {
@@ -146,7 +146,7 @@ namespace Facet.Tests
             // pool says and in that tier.
             var pool = new ShapePool(BothMinerals, Operators.All);
 
-            Assert.AreEqual(0, pool.Depth(Sim.Circle), "a full item is what a drill puts on the belt");
+            Assert.AreEqual(0, pool.Depth(Sim.Circle), "a full item is what a belt on ore mines");
             Assert.AreEqual(0, pool.Depth(Sim.Square));
             Assert.AreEqual(1, pool.Depth(Sim.TopHalfCircle), "one cut");
             Assert.AreEqual(1, pool.Depth(Sim.LeftHalfSquare), "one cut, the other line");
@@ -256,7 +256,7 @@ namespace Facet.Tests
                 if (turned != shape) AssertReach(pool, turned, depth + 1, shape, "a turn of");
             }
 
-            // And the floor of the scale is the mine: nothing is shallower than a mineral, because a drill
+            // And the floor of the scale is the mine: nothing is shallower than a mineral, because mining
             // is the only thing that makes an item without an operator.
             foreach (Shape shape in pool.Shapes)
             {
@@ -267,7 +267,7 @@ namespace Facet.Tests
             }
 
             foreach (Shape shape in pool.AtDepth(0))
-                Assert.AreEqual(4, shape.FilledCount, shape + " is not something a drill could have mined");
+                Assert.AreEqual(4, shape.FilledCount, shape + " is not something a vein could have mined");
         }
 
         /// <summary>An item one operator step from <paramref name="from"/> must be no deeper than that

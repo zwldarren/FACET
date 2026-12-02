@@ -190,8 +190,7 @@ namespace Facet.Game
         public Layer ShapePatchLayer = new Layer(-0.02f, -8);
 
         /// <summary>Where the tutorial's blueprint draws: on the map's own plane, in front of the ground and
-        /// of an ore patch - a drill's ghost is drawn on the vein it stands on, and that vein is what says
-        /// which machine goes there - and behind everything built on that ground. A belt, a machine, an item
+        /// of an ore patch - and behind everything built on that ground. A belt, a machine, an item
         /// and the Core all cover the plan, which is the order that matters: a ghost's sentence is "this cell
         /// is still empty, do this here", so where the player has already built, painting the plan over the
         /// answer they need next - the direction arrow on their own belt - is the one thing this layer must
@@ -227,7 +226,7 @@ namespace Facet.Game
         [Header("Items riding the belts")]
         public ItemLook Items = new ItemLook();
 
-        [Header("Drills, operators and turrets")]
+        [Header("Operators and turrets")]
         public MachineLook Machines = new MachineLook();
 
         [Header("Enemies and wave entry points")]
@@ -371,7 +370,7 @@ namespace Facet.Game
             [Tooltip("Bed inset in tiles on every side, so the patch does not collide with the grid lines.")]
             public float BedInset = 0.06f;
 
-            [Tooltip("Icon radius in tiles. Small enough to sit inside the drill's frame once one is placed.")]
+            [Tooltip("Icon radius in tiles for the mineral mark on an ore tile.")]
             public float IconRadius = 0.28f;
         }
 
@@ -390,10 +389,9 @@ namespace Facet.Game
                 "radius on every machine is what makes them one family.")]
             public float CornerRadius = 0.06f;
 
-            [Tooltip("Drill frame: inset from the tile edge, in tiles. The drill is a frame, not a block, " +
-                "so the shape patch icon underneath stays visible.")]
+            [Tooltip("Frame inset from the tile edge, in tiles.")]
             public float FrameInset = 0.04f;
-            [Tooltip("Drill frame: bar thickness, in tiles.")]
+            [Tooltip("Frame bar thickness, in tiles.")]
             public float FrameThickness = 0.14f;
 
             [FormerlySerializedAs("DecomposerRadius")]

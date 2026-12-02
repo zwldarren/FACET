@@ -12,8 +12,8 @@ namespace Facet.Tests
     ///
     /// The runs here fight on the rig's ground with a wave table of their own: the shipped maps are painted data
     /// (their veins, doors and lesson would be what a test asserted), while the rig is a corridor a wave really
-    /// walks down and a vein a drill really stands on. The lines themselves are the smallest ones that can be
-    /// satisfied by a real fact - a drill placed, a shape banked - so the tests never pretend a click ticked a
+    /// walks down and a ground a turret really stands on. The lines themselves are the smallest ones that can be
+    /// satisfied by a real fact - a turret placed, a shape banked - so the tests never pretend a click ticked a
     /// lesson.
     /// </summary>
     public class TutorialTests
@@ -24,9 +24,9 @@ namespace Facet.Tests
         private static TutorialTask Line(TutorialStep step, BuildKind[] opens = null, bool startsWave = false)
             => new TutorialTask(step, "line " + step, null, opens ?? new BuildKind[0], startsWave);
 
-        /// <summary>A lesson that opens with the drill - the one building every line in this file needs.</summary>
+        /// <summary>A lesson that opens with the turret - the one building every clock test here needs.</summary>
         private static TutorialScript Script(params TutorialTask[] lines)
-            => new TutorialScript(new[] { BuildKind.Drill }, lines);
+            => new TutorialScript(new[] { BuildKind.Turret }, lines);
 
         /// <summary>Two waits that never start a wave by themselves: enough to watch a clock, not a fight.</summary>
         private static readonly WaveDefinition[] TwoWaves =
@@ -45,8 +45,8 @@ namespace Facet.Tests
                 rig.Terrain, rig.CoreCell, unlocked, rig.Seed, 0, tutorial);
         }
 
-        /// <summary>The vein every test's drill stands on, on the rig's own ground.</summary>
-        private static readonly Int2 Vein = new Int2(12, 6);
+        /// <summary>The bare tile every test's turret stands on, on the rig's own ground.</summary>
+        private static readonly Int2 TurretCell = new Int2(10, 10);
 
         // ---------------------------------------------------------------- the clock
 
@@ -57,21 +57,21 @@ namespace Facet.Tests
             // told what the wave will ask for. So the opening is not the first building's, and N is not an
             // answer either - a gate a key can bypass is a gate the second wave does not have.
             SimWorld world = new SimWorld(LessonMap(Script(
-                Line(TutorialStep.PlaceDrill, new[] { BuildKind.Belt }),
+                Line(TutorialStep.PlaceTurret, new[] { BuildKind.Belt }),
                 Line(TutorialStep.BeltFork))), new SimConfig());
 
             Assert.IsTrue(world.Tutorial.Active);
             Assert.IsTrue(world.Waves.HoldEveryWait, "the clock is the lesson's from the first frame");
             Assert.AreEqual(WavePhase.Held, world.Waves.Phase);
             Assert.IsFalse(world.Waves.HasWaveToStart, "and no reader is offered a wave it cannot start");
-            Assert.IsFalse(world.IsUnlocked(BuildKind.Belt), "the run opens with the drill alone");
+            Assert.IsFalse(world.IsUnlocked(BuildKind.Belt), "the run opens with the turret alone");
 
             // A building is not a lesson: laying one does not start the clock, and no tick of it is spent.
-            Sim.Place(world, BuildKind.Drill, Vein, Dir.West);
+            Sim.Place(world, BuildKind.Turret, TurretCell, Dir.West);
             world.Tick(InputCommand.None);
             Sim.Tick(world, (int)(5 * 60 * SimConfig.TickRate));
 
-            Assert.AreEqual(1, world.Tutorial.StepsCompleted, "a standing drill ticks the first line");
+            Assert.AreEqual(1, world.Tutorial.StepsCompleted, "a standing turret ticks the first line");
             Assert.IsTrue(world.IsUnlocked(BuildKind.Belt), "and the line handed the belt over");
             Assert.AreEqual(WavePhase.Held, world.Waves.Phase, "the lesson's second line has not been ticked");
             Assert.IsFalse(world.Waves.HasWaveToStart, "N cannot cut a teaching hold short");
@@ -86,7 +86,7 @@ namespace Facet.Tests
             // after it. The authored intermission is not spent here - it paces the waits the clock arms
             // itself, which after a taught run's last line is the next one.
             SimWorld world = new SimWorld(LessonMap(
-                Script(Line(TutorialStep.PlaceDrill, startsWave: true)),
+                Script(Line(TutorialStep.PlaceTurret, startsWave: true)),
                 new[]
                 {
                     new WaveDefinition(10f,
@@ -95,7 +95,7 @@ namespace Facet.Tests
 
             Assert.AreEqual(WavePhase.Held, world.Waves.Phase, "the opening is the lesson's to release");
 
-            Sim.Place(world, BuildKind.Drill, Vein, Dir.West);
+            Sim.Place(world, BuildKind.Turret, TurretCell, Dir.West);
             world.Tick(InputCommand.None);
 
             Assert.IsTrue(world.Tutorial.Complete, "the only line is ticked");
@@ -114,7 +114,7 @@ namespace Facet.Tests
             // the clearing arms; and because a cue starts the wave it names, that wave is out on the tick the
             // one before it ends, not after a pause the lesson has already justified.
             SimWorld world = new SimWorld(LessonMap(Script(
-                    Line(TutorialStep.PlaceDrill, startsWave: true),
+                    Line(TutorialStep.PlaceTurret, startsWave: true),
                     Line(TutorialStep.BankShape, startsWave: true),
                     Line(TutorialStep.BeltFork)),
                 new[]
@@ -126,7 +126,7 @@ namespace Facet.Tests
                 }), new SimConfig());
 
             // The first line calls wave 1, so the wave is in flight long before the second line can be ticked.
-            Sim.Place(world, BuildKind.Drill, Vein, Dir.West);
+            Sim.Place(world, BuildKind.Turret, TurretCell, Dir.West);
             world.Tick(InputCommand.None);
             Sim.Tick(world, 5);
             Assert.AreEqual(WavePhase.Running, world.Waves.Phase, "wave 1 is out");
@@ -166,7 +166,7 @@ namespace Facet.Tests
             // the map's own again, so a cue arriving during one of its countdowns names a wave that is already
             // on its way: it must not be banked for the one after it, or one line would call two waves.
             SimWorld world = new SimWorld(LessonMap(Script(
-                    Line(TutorialStep.PlaceDrill, startsWave: true)),
+                    Line(TutorialStep.PlaceTurret, startsWave: true)),
                 new[]
                 {
                     new WaveDefinition(10f,
@@ -174,7 +174,7 @@ namespace Facet.Tests
                     new WaveDefinition(10f),
                 }), new SimConfig());
 
-            Sim.Place(world, BuildKind.Drill, Vein, Dir.West);
+            Sim.Place(world, BuildKind.Turret, TurretCell, Dir.West);
             world.Tick(InputCommand.None);
             Assert.AreEqual(1, world.Waves.CurrentWave, "the cue called wave 1");
 
@@ -206,7 +206,7 @@ namespace Facet.Tests
             // forever for a clock nobody is left to arm - so the last line calls it, and the wave arrives there
             // and then rather than after a countdown nobody promised.
             SimWorld world = new SimWorld(LessonMap(Script(
-                    Line(TutorialStep.PlaceDrill),
+                    Line(TutorialStep.PlaceTurret),
                     Line(TutorialStep.BankShape)),
                 new[]
                 {
@@ -214,7 +214,7 @@ namespace Facet.Tests
                         new SpawnGroup(EnemyKind.Runner, 1, 0, 0f, 1f, Sim.TopHalfCircle)),
                 }), new SimConfig());
 
-            Sim.Place(world, BuildKind.Drill, Vein, Dir.West);
+            Sim.Place(world, BuildKind.Turret, TurretCell, Dir.West);
             world.Tick(InputCommand.None);
             Assert.AreEqual(WavePhase.Held, world.Waves.Phase, "the first line does not call a wave");
 
@@ -235,7 +235,7 @@ namespace Facet.Tests
             // dropped before the opening is armed, or the new run would be under attack before its first line
             // was read.
             SimWorld world = new SimWorld(LessonMap(Script(
-                    Line(TutorialStep.PlaceDrill, startsWave: true),
+                    Line(TutorialStep.PlaceTurret, startsWave: true),
                     Line(TutorialStep.BankShape, startsWave: true),
                     Line(TutorialStep.BeltFork)),
                 new[]
@@ -245,7 +245,7 @@ namespace Facet.Tests
                     new WaveDefinition(10f),
                 }), new SimConfig());
 
-            Sim.Place(world, BuildKind.Drill, Vein, Dir.West);
+            Sim.Place(world, BuildKind.Turret, TurretCell, Dir.West);
             world.Tick(InputCommand.None);
             Sim.Tick(world, 5);
 
@@ -270,12 +270,11 @@ namespace Facet.Tests
             // The lesson's one line about a machine's *shape*. A cutter queues four pieces per lane and then
             // stops dead, so a lane with no belt on it is the first thing a player's first cut stalls on - and
             // the line exists to have them wire it before the machine has to say so. One front is half a fork.
-            var script = new TutorialScript(new[] { BuildKind.Drill, BuildKind.Belt, BuildKind.Cutter },
+            var script = new TutorialScript(new[] { BuildKind.Belt, BuildKind.Cutter },
                 new[] { Line(TutorialStep.BeltFork), Line(TutorialStep.MakeHalf) });
             SimWorld world = new SimWorld(LessonMap(script), new SimConfig());
 
-            Sim.Place(world, BuildKind.Drill, new Int2(12, 9), Dir.West);
-            Sim.LayRun(world, new Int2(11, 9), Dir.West, 1);          // into the cutter's back
+            Sim.LayRun(world, new Int2(12, 9), Dir.West, 2);          // (12,9) mines, (11,9) into the cutter's back
             Sim.Place(world, BuildKind.Cutter, new Int2(10, 9), Dir.West);
             Sim.LayRun(world, new Int2(9, 9), Dir.West, 1);           // the front of the tile the belt fed
 
@@ -324,9 +323,9 @@ namespace Facet.Tests
         {
             // The opening's last line is about what the gun is chambered with, not that it is chambered:
             // wave 2 is weak to halves, and a cut that never reaches the gun is produce, not defence. The
-            // chain is the rig's own - drill, cutter, and the lane-over half carried round to the turret.
+            // chain is the rig's own - belt on ore, cutter, and the lane-over half carried round to the turret.
             var script = new TutorialScript(
-                new[] { BuildKind.Drill, BuildKind.Belt, BuildKind.Cutter, BuildKind.Turret },
+                new[] { BuildKind.Belt, BuildKind.Cutter, BuildKind.Turret },
                 new[] { Line(TutorialStep.ArmTurretWithHalf) });
             SimWorld world = new SimWorld(LessonMap(script), new SimConfig());
 
@@ -341,14 +340,13 @@ namespace Facet.Tests
         [Test]
         public void ATurretWithAFullRound_DoesNotTickTheHalfLine()
         {
-            // Same gun, same drill line, no cutter: the round is real, and the answer is still no.
+            // Same gun, same feed line, no cutter: the round is real, and the answer is still no.
             var script = new TutorialScript(
-                new[] { BuildKind.Drill, BuildKind.Belt, BuildKind.Turret },
+                new[] { BuildKind.Belt, BuildKind.Turret },
                 new[] { Line(TutorialStep.ArmTurretWithHalf) });
             SimWorld world = new SimWorld(LessonMap(script), new SimConfig());
 
-            Sim.Place(world, BuildKind.Drill, new Int2(12, 9), Dir.West);
-            Sim.LayRun(world, new Int2(11, 9), Dir.West, 3);          // (11,9) .. (9,9), into the gun
+            Sim.LayRun(world, new Int2(12, 9), Dir.West, 4);          // (12,9) mines, (11,9) .. (9,9) into the gun
             Sim.Place(world, BuildKind.Turret, new Int2(8, 9), Dir.West);   // (7,9) is the Core's own corner
 
             Sim.Tick(world, (int)(20 * SimConfig.TickRate));
@@ -427,7 +425,7 @@ namespace Facet.Tests
             // the map's own, the opening waits for a building rather than for a line - and a restart does
             // not bring the lesson back, because the skip is a call about the map, not a run's state.
             SimWorld world = new SimWorld(LessonMap(Script(
-                Line(TutorialStep.PlaceDrill, new[] { BuildKind.Belt }, startsWave: true),
+                Line(TutorialStep.PlaceTurret, new[] { BuildKind.Belt }, startsWave: true),
                 Line(TutorialStep.BeltFork))), new SimConfig());
 
             world.Tutorial.Skip();
@@ -458,11 +456,11 @@ namespace Facet.Tests
             // operator set refuses is not this run's to explain, and an unlocked kind has no refusal to
             // explain.
             SimWorld world = new SimWorld(LessonMap(
-                Script(Line(TutorialStep.PlaceDrill, new[] { BuildKind.Belt })),
+                Script(Line(TutorialStep.PlaceTurret, new[] { BuildKind.Belt })),
                 unlocked: Operators.Cutter), new SimConfig());
 
             Assert.IsTrue(world.LockedByTutorial(BuildKind.Belt), "the lesson is the only gate the belt fails");
-            Assert.IsFalse(world.LockedByTutorial(BuildKind.Drill), "an unlocked kind is not locked");
+            Assert.IsFalse(world.LockedByTutorial(BuildKind.Turret), "an unlocked kind is not locked");
             Assert.IsFalse(world.LockedByTutorial(BuildKind.Stacker),
                 "the map's operator set refuses the stacker - that is not the lesson's doing");
 
@@ -476,10 +474,10 @@ namespace Facet.Tests
             // A restart is a new run: a bar that stayed wide and a clock that stayed armed would be the
             // half-restarted state a restart exists to avoid.
             SimWorld world = new SimWorld(LessonMap(Script(
-                Line(TutorialStep.PlaceDrill, new[] { BuildKind.Belt }, startsWave: true),
+                Line(TutorialStep.PlaceTurret, new[] { BuildKind.Belt }, startsWave: true),
                 Line(TutorialStep.BeltFork))), new SimConfig());
 
-            Sim.Place(world, BuildKind.Drill, Vein, Dir.West);
+            Sim.Place(world, BuildKind.Turret, TurretCell, Dir.West);
             world.Tick(InputCommand.None);
             Assert.AreEqual(1, world.Tutorial.StepsCompleted);
             Assert.IsTrue(world.IsUnlocked(BuildKind.Belt));
@@ -494,8 +492,8 @@ namespace Facet.Tests
             Assert.AreEqual(1, world.Waves.NextWave);
             Assert.IsFalse(world.Waves.HasWaveToStart);
             Assert.IsFalse(world.IsUnlocked(BuildKind.Belt), "and the bar is back to the lesson's first key");
-            Assert.IsTrue(world.CanPlace(BuildKind.Drill, Vein, Dir.West),
-                "the lesson's first building is placeable again (the drill is off the bar, not out of the rules)");
+            Assert.IsTrue(world.CanPlace(BuildKind.Turret, TurretCell, Dir.West),
+                "the lesson's first building is placeable again");
         }
 
         // ---------------------------------------------------------------- the two gates
@@ -521,13 +519,13 @@ namespace Facet.Tests
             // The lesson hands the cutter over with its first key, and the map's operator set still refuses it:
             // a tutorial is a lesson laid over a level, not a permission to overrule the level's ladder.
             var taught = new TutorialScript(
-                new[] { BuildKind.Drill, BuildKind.Cutter },
-                new[] { Line(TutorialStep.PlaceDrill) });
+                new[] { BuildKind.Turret, BuildKind.Cutter },
+                new[] { Line(TutorialStep.PlaceTurret) });
 
             SimWorld refused = new SimWorld(LessonMap(taught, unlocked: Operators.Rotator), new SimConfig());
             Assert.IsFalse(refused.IsUnlocked(BuildKind.Cutter),
                 "the map never unlocked the cutter, so the bar cannot carry one");
-            Assert.IsTrue(refused.CanPlace(BuildKind.Drill, Vein, Dir.West));
+            Assert.IsTrue(refused.CanPlace(BuildKind.Turret, TurretCell, Dir.West));
             Assert.IsFalse(refused.TryPlace(BuildKind.Cutter, new Int2(9, 9), Dir.West),
                 "and asking for one anyway is refused");
 
@@ -539,9 +537,9 @@ namespace Facet.Tests
         public void PastTheEndOfTheLesson_TheLineIsEmptyAndCannotTick()
         {
             // Readers walking the list they were told the length of must not be handed a default struct: a
-            // default is PlaceDrill, which ticks the moment any drill stands, and null text.
-            var script = new TutorialScript(new[] { BuildKind.Drill },
-                new[] { Line(TutorialStep.PlaceDrill) });
+            // default has ordinal 0 and null text.
+            var script = new TutorialScript(new[] { BuildKind.Turret },
+                new[] { Line(TutorialStep.PlaceTurret) });
 
             Assert.AreEqual(TutorialScript.NoStep, script[-1].Step);
             Assert.AreEqual(TutorialScript.NoStep, script[script.Count].Step);
@@ -550,7 +548,7 @@ namespace Facet.Tests
             Assert.AreEqual(0, script[script.Count].Ghost.Length, "the empty line has no blueprint");
 
             SimWorld world = new SimWorld(LessonMap(script, new[] { new WaveDefinition(10f) }), new SimConfig());
-            Sim.Place(world, BuildKind.Drill, Vein, Dir.West);
+            Sim.Place(world, BuildKind.Turret, TurretCell, Dir.West);
             world.Tick(InputCommand.None);
 
             Assert.IsTrue(world.Tutorial.Complete);

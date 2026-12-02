@@ -93,6 +93,14 @@ namespace Facet.Game
         private string _shownKey;
         private float _lineSince;
 
+        /// <summary>Reactive Sink tip: shown once per run when enemies are on the map, a Cutter's spare
+        /// exit is jammed, its other exit feeds a Turret, and that Turret has run out of ammo as a result.</summary>
+        private bool _sinkTipDismissed;
+        private bool _sinkTipActive;
+        private Int2 _sinkTipCutterCell;
+        private Dir _sinkTipCutterDir;
+        private Int2 _sinkTipTurretCell;
+
         // ---------------------------------------------------------------- the look, in design units at 720p
 
         private const float TitleSize = 26f;
@@ -173,6 +181,8 @@ namespace Facet.Game
 
             _shownIndex = -1;
             _shownKey = null;
+            _sinkTipDismissed = false;
+            _sinkTipActive = false;
             _turrets.Clear();
             _hasNewestTurret = false;
         }
@@ -198,13 +208,25 @@ namespace Facet.Game
             TutorialState tutorial = (mapLesson && !_world.Tutorial.Complete)
                 ? _world.Tutorial
                 : _world.Research.Lesson ?? (mapLesson ? _world.Tutorial : null);
+            bool activeLesson = tutorial != null && !tutorial.Complete;
+            bool blockingCard = activeLesson && tutorial.CanAcknowledge;
+            float scale = HudLayout.Scale(Screen.height);
+
+            if (!blockingCard && _world.Status == GameStatus.Playing)
+            {
+                if (TryShowSinkTip(scale))
+                {
+                    ReadSinkTipKeys();
+                    return;
+                }
+            }
+
             if (tutorial == null || (!mapLesson && _world.Status != GameStatus.Playing))
             {
                 Hide();
                 return;
             }
 
-            float scale = HudLayout.Scale(Screen.height);
             ReadKeys(tutorial);
 
             // A finished lesson, a won map or a lost one each get their own last word; otherwise the current line.
@@ -220,7 +242,12 @@ namespace Facet.Game
             }
             else if (_world.Status == GameStatus.Lost)
             {
-                ShowEnd("THE CORE FELL", LossDiagnosis(), "TRY AGAIN  ·  R", _world.RequestRestart, scale);
+                if (_world.CanRetryWave)
+                    ShowEnd("THE CORE FELL",
+                        LossDiagnosis() + "\nYour buildings and belts stay put when you retry.",
+                        "RETRY WAVE  ·  ENTER", _world.RequestRetryWave, scale);
+                else
+                    ShowEnd("THE CORE FELL", LossDiagnosis(), "TRY AGAIN  ·  R", _world.RequestRestart, scale);
             }
             else
             {
@@ -237,7 +264,119 @@ namespace Facet.Game
             if (keyboard == null) return;
 
             bool enter = keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame;
+            if (enter && _world.Status == GameStatus.Lost && _world.CanRetryWave)
+            {
+                _world.RequestRetryWave();
+                return;
+            }
             if (enter && tutorial.CanAcknowledge) _world.RequestTutorialNext();
+        }
+
+        private void ReadSinkTipKeys()
+        {
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard == null) return;
+            if (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame)
+            {
+                _sinkTipDismissed = true;
+                _sinkTipActive = false;
+            }
+        }
+
+        /// <summary>When enemies are on the map, a Cutter's spare exit is jammed, its other exit feeds a
+        /// Turret, and that Turret has run out of ammo because of the jam, surface a contextual Sink tip.</summary>
+        private bool TryShowSinkTip(float scale)
+        {
+            if (_sinkTipDismissed) return false;
+            if (!_world.IsUnlocked(BuildKind.Sink)) return false;
+            if (_world.Machines.CountOf(BuildKind.Sink) > 0)
+            {
+                _sinkTipDismissed = true;
+                _sinkTipActive = false;
+                return false;
+            }
+            if (!_sinkTipActive)
+            {
+                if (!SinkHint.TryFindStarvedCutterTurret(_world,
+                        out _sinkTipCutterCell, out _sinkTipCutterDir, out _sinkTipTurretCell))
+                    return false;
+                _sinkTipActive = true;
+            }
+
+            _buttonAction = () =>
+            {
+                _sinkTipDismissed = true;
+                _sinkTipActive = false;
+            };
+
+            string sinkKey = HotkeyOf(BuildKind.Sink);
+            string keyText = string.IsNullOrEmpty(sinkKey) ? "SINK" : "key " + sinkKey + " (SINK)";
+            string body = "Your Turret ran out of ammo because a Cutter's spare exit is backed up.\n" +
+                          "Place " + keyText + " on the spare exit to destroy unwanted halves so ammo keeps flowing.";
+
+            _focusRects.Clear();
+            _merges.Clear();
+
+            if (_world.Machines.Has(_sinkTipCutterCell)
+                && MachineFootprint.TrySecond(BehaviorKind.Cutter, _sinkTipCutterCell, _sinkTipCutterDir, out Int2 second))
+            {
+                int minX = Math.Min(_sinkTipCutterCell.X, second.X);
+                int minY = Math.Min(_sinkTipCutterCell.Y, second.Y);
+                int maxX = Math.Max(_sinkTipCutterCell.X, second.X);
+                int maxY = Math.Max(_sinkTipCutterCell.Y, second.Y);
+                if (WorldRect(minX, minY, maxX - minX + 1, maxY - minY + 1, out Rect cutterRect))
+                    _merges.Add(OnScreen(Grow(cutterRect, BoxPad * scale)));
+            }
+
+            if (_world.Machines.Has(_sinkTipTurretCell)
+                && WorldRect(_sinkTipTurretCell.X, _sinkTipTurretCell.Y, 1, 1, out Rect turretRect))
+            {
+                _merges.Add(OnScreen(Grow(turretRect, BoxPad * scale)));
+            }
+
+            if (_hud != null && _hud.TryFocusRect(TutorialFocus.BarTile, BuildKind.Sink, out Rect barRect))
+                _merges.Add(OnScreen(Grow(barRect, BoxPad * scale)));
+
+            MergeOverlapping(_merges);
+            float wave = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * PulseSpeed);
+            int used = 0;
+            for (int i = 0; i < _merges.Count; i++)
+            {
+                Rect rect = OnScreen(Grow(_merges[i], BoxClearance * scale));
+                _focusRects.Add(rect);
+
+                FocusBox box = BoxAt(used++);
+                box.Root.gameObject.SetActive(true);
+                box.Root.anchorMin = box.Root.anchorMax = Vector2.zero;
+                box.Root.pivot = Vector2.zero;
+                box.Root.anchoredPosition = rect.position;
+                box.Root.sizeDelta = rect.size;
+
+                Color colour = _palette.BeltBlocked;
+                float pulse = 0.68f + 0.32f * wave;
+                int pieces = PlaceFrame(box, rect.size, Mathf.Max(2f, 1.6f * scale), scale,
+                    WithAlpha(colour, pulse));
+                box.HideFrom(pieces);
+                box.Wash.Set(WithAlpha(colour, 0.10f * pulse));
+            }
+            HideBoxesFrom(used);
+
+            Fill("TIP", "Turret Out of Ammo - Build a Sink", body, null, "GOT IT  ·  Enter",
+                scale, _palette.BeltBlocked, BuildKind.Sink);
+            LayoutShade(null);
+            _cue.Hide();
+            return true;
+        }
+
+        private string HotkeyOf(BuildKind kind)
+        {
+            if (_world == null) return null;
+            int count = _world.BarCount;
+            for (int i = 0; i < count; i++)
+            {
+                if (_world.BarKindAt(i) == kind) return BuildInput.HotkeyLabel(i + 1);
+            }
+            return null;
         }
 
         private void PressButton() => _buttonAction?.Invoke();
@@ -567,8 +706,8 @@ namespace Facet.Game
         private bool TryDragRoute(TutorialTask task, List<Vector2> route)
         {
             Int2 start;
-            if (task.Target.HasValue) start = task.Target.Value;
-            else if (task.Ghost.Length > 0) start = task.Ghost[0].Cell;
+            if (task.Ghost.Length > 0) start = task.Ghost[0].Cell;
+            else if (task.Target.HasValue) start = task.Target.Value;
             else return false;
 
             var cells = new List<Int2> { start };
@@ -1114,7 +1253,6 @@ namespace Facet.Game
                 case TutorialStep.ClearWave:
                 case TutorialStep.ClearedWave:
                 case TutorialStep.SelectBelt:
-                case TutorialStep.SelectDrill:
                 case TutorialStep.SelectTurret:
                 case TutorialStep.SelectCutter:
                 case TutorialStep.SelectRotator:
@@ -1391,6 +1529,8 @@ namespace Facet.Game
 
         private void OnDestroy()
         {
+            _demo?.Dispose();
+            _demo = null;
             _icons?.Dispose();
             _icons = null;
         }

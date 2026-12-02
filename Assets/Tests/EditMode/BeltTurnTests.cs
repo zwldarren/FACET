@@ -130,58 +130,61 @@ namespace Facet.Tests
 
         // ---------------------------------------------------------------- Part B: one free cell
 
-        /// <summary>A circle drill at (2,2) facing east, with rock at (4,2) so the one free cell in front of it
-        /// is (3,2). That cell's belt points <paramref name="beltDirection"/>.</summary>
-        private static SimWorld OneFreeCellDrill(Dir beltDirection, out Int2 drill, out Int2 free)
+        /// <summary>A rotator at (2,2) facing east, fed from (1,2), with rock at (4,2) so the one free cell in
+        /// front of it is (3,2). That cell's belt points <paramref name="beltDirection"/>.</summary>
+        private static SimWorld OneFreeCellRotator(Dir beltDirection, out Int2 rotator, out Int2 free)
         {
             SimWorld world = Sim.NewWorld(20, 12);   // Core at (8,4)-(11,7)
-            drill = new Int2(2, 2);
+            rotator = new Int2(2, 2);
             free = new Int2(3, 2);
-            world.Terrain.SetOre(drill, Quad.Circle);
             world.Terrain.Set(new Int2(4, 2), TerrainKind.Rock);
+            Sim.LayRun(world, new Int2(1, 2), Dir.East, 1);
             Sim.LayRun(world, free, beltDirection, 1);
-            Sim.Place(world, BuildKind.Drill, drill, Dir.East);
+            Sim.Place(world, BuildKind.Rotator, rotator, Dir.East);
             return world;
         }
 
         [Test]
-        public void ADrillFacingAWall_DeliversIntoTheOneFreeCell_AndTheItemTurnsThere()
+        public void AMachineFacingAWall_DeliversIntoTheOneFreeCell_AndTheItemTurnsThere()
         {
-            SimWorld world = OneFreeCellDrill(Dir.North, out Int2 drill, out Int2 free);
+            SimWorld world = OneFreeCellRotator(Dir.North, out Int2 rotator, out Int2 free);
             Sim.LayRun(world, free + Dir.North.Offset(), Dir.North, 2);
 
-            world.Machines.PortMasksAt(drill, out _, out DirMask outMask);
-            Assert.IsTrue(outMask.Has(Dir.East), "the belt turning north in front of it is the drill's outlet");
+            world.Machines.PortMasksAt(rotator, out _, out DirMask outMask);
+            Assert.IsTrue(outMask.Has(Dir.East), "the belt turning north in front of it is the rotator's outlet");
 
-            Sim.Tick(world, 1);
-            Assert.AreEqual(Sim.Circle, Sim.ShapeAt(world, free), "the mined circle landed on the one free cell");
+            Assert.IsTrue(world.Belts.TrySpawnItem(new Int2(1, 2), Sim.BottomHalfCircle));
+            for (int t = 0; t < 120 && !world.Belts.HasItemAt(free); t++) Sim.Tick(world, 1);
+
+            Assert.AreEqual(Sim.LeftHalfCircle, Sim.ShapeAt(world, free), "the turned piece landed on the one free cell");
             Vec2 westEdge = world.TileGrid.CellCenter(free) + new Vec2(-0.5f, 0f);
             Assert.AreEqual(0f, Vec2.Distance(westEdge, OnlyItem(world).Position), Sim.ProgressTol,
-                "it starts on the drill-facing edge, not on the cell's south edge");
+                "it starts on the machine-facing edge, not on the cell's south edge");
 
             Sim.Tick(world, 45);
             Assert.IsTrue(world.Belts.HasItemAt(free + Dir.North.Offset()), "and rode the turn north, out of that side");
 
-            world.Machines.TryGetSnapshot(drill, out MachineSnapshot snapshot);
-            ReadingNote note = MachineReading.LiveNote(world, drill, in snapshot);
+            world.Machines.TryGetSnapshot(rotator, out MachineSnapshot snapshot);
+            ReadingNote note = MachineReading.LiveNote(world, rotator, in snapshot);
             Assert.AreNotEqual(NoteSeverity.Warn, note.Severity, "the card does not call a working outlet a problem: " + note.Text);
         }
 
         [Test]
         public void ABeltPointingIntoAMachine_StaysAnInputOnly()
         {
-            // "A belt pointing in is an input, any other belt is an output" stays unambiguous: the drill no
-            // longer drops its product onto a belt that would carry it straight back into the drill.
-            SimWorld world = OneFreeCellDrill(Dir.West, out Int2 drill, out Int2 free);
+            // "A belt pointing in is an input, any other belt is an output" stays unambiguous: the machine does
+            // not drop its product onto a belt that would carry it straight back into the machine.
+            SimWorld world = OneFreeCellRotator(Dir.West, out Int2 rotator, out Int2 free);
 
-            world.Machines.PortMasksAt(drill, out _, out DirMask outMask);
+            world.Machines.PortMasksAt(rotator, out _, out DirMask outMask);
             Assert.IsFalse(outMask.Has(Dir.East), "a belt pointing back in is not an outlet");
 
-            Sim.Tick(world, 60);
-            Assert.AreEqual(Shape.None, Sim.ShapeAt(world, free), "so nothing is mined onto it");
+            Assert.IsTrue(world.Belts.TrySpawnItem(new Int2(1, 2), Sim.BottomHalfCircle));
+            Sim.Tick(world, 90);
+            Assert.AreEqual(Shape.None, Sim.ShapeAt(world, free), "so nothing is pushed onto it");
 
-            world.Machines.TryGetSnapshot(drill, out MachineSnapshot snapshot);
-            Assert.AreEqual(NoteSeverity.Warn, MachineReading.LiveNote(world, drill, in snapshot).Severity,
+            world.Machines.TryGetSnapshot(rotator, out MachineSnapshot snapshot);
+            Assert.AreEqual(NoteSeverity.Warn, MachineReading.LiveNote(world, rotator, in snapshot).Severity,
                 "and the card says there is nowhere to push");
         }
 

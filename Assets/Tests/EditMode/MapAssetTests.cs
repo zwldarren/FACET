@@ -139,8 +139,8 @@ namespace Facet.Tests
             Assert.IsTrue(world.IsUnlocked(BuildKind.Cutter));
             Assert.IsTrue(world.IsUnlocked(BuildKind.Rotator));
             Assert.IsFalse(world.IsUnlocked(BuildKind.Stacker), "the stacker is not this map's to give");
-            Assert.IsFalse(world.IsUnlocked(BuildKind.Drill),
-                "and the scaffolding needs no unlocking at all - the drill is off the bar (a belt on ore mines)");
+            Assert.IsTrue(world.IsUnlocked(BuildKind.Belt),
+                "and the scaffolding needs no unlocking at all");
         }
 
         [Test]
@@ -532,12 +532,12 @@ namespace Facet.Tests
             {
                 new MapAsset.TutorialTaskRow
                 {
-                    Step = TutorialStep.PlaceDrill, Text = "Drill the vein.",
+                    Step = TutorialStep.BankShape, Text = "Mine the vein.",
                     Target = new Vector2Int(3, 4), Opens = new[] { BuildKind.Belt }, StartsWave = true,
                 },
                 new MapAsset.TutorialTaskRow
                 {
-                    Step = TutorialStep.BankShape, Text = "Bank a shape.",
+                    Step = TutorialStep.ArmTurret, Text = "Arm a turret.",
                     Target = new Vector2Int(-1, -1),
                 },
                 new MapAsset.TutorialTaskRow
@@ -549,7 +549,7 @@ namespace Facet.Tests
             TutorialScript script = _asset.ToCore().Tutorial;
             Assert.IsNotNull(script);
             Assert.AreEqual(3, script.Count);
-            Assert.AreEqual("Drill the vein.", script[0].Text);
+            Assert.AreEqual("Mine the vein.", script[0].Text);
             Assert.AreEqual(new Int2(3, 4), script[0].Target.Value);
             Assert.AreEqual(1, script[0].Opens.Length);
             Assert.AreEqual(BuildKind.Belt, script[0].Opens[0], "the line hands the belt over when it ticks");
@@ -598,18 +598,18 @@ namespace Facet.Tests
             // The ghost is the standard answer drawn on the map: several tiles, each with its own facing.
             // The conversion keeps the order - the first entry is the line's primary piece - and a cell off
             // the grid is the same authoring mistake as an arrow off it.
-            _asset.TutorialStarting = new[] { BuildKind.Drill };
+            _asset.TutorialStarting = new[] { BuildKind.Belt };
             _asset.TutorialTasks = new[]
             {
                 new MapAsset.TutorialTaskRow
                 {
-                    Step = TutorialStep.PlaceDrill, Text = "Drill.", Target = new Vector2Int(3, 4),
-                    Opens = new[] { BuildKind.Belt },
+                    Step = TutorialStep.BankShape, Text = "Mine.", Target = new Vector2Int(3, 4),
+                    Opens = new[] { BuildKind.Turret },
                     Ghost = new[]
                     {
                         new MapAsset.TutorialGhostRow
                         {
-                            Build = BuildKind.Drill, Cell = new Vector2Int(3, 4), Facing = Dir.West,
+                            Build = BuildKind.Turret, Cell = new Vector2Int(3, 4), Facing = Dir.West,
                         },
                         new MapAsset.TutorialGhostRow
                         {
@@ -619,7 +619,7 @@ namespace Facet.Tests
                 },
                 new MapAsset.TutorialTaskRow
                 {
-                    Step = TutorialStep.BankShape, Text = "Bank.",
+                    Step = TutorialStep.ArmTurret, Text = "Arm.",
                     Ghost = new[]
                     {
                         new MapAsset.TutorialGhostRow
@@ -632,7 +632,7 @@ namespace Facet.Tests
 
             TutorialScript script = _asset.ToCore().Tutorial;
             Assert.AreEqual(2, script[0].Ghost.Length, "both pieces of the blueprint survive the conversion");
-            Assert.AreEqual(BuildKind.Drill, script[0].Ghost[0].Build);
+            Assert.AreEqual(BuildKind.Turret, script[0].Ghost[0].Build);
             Assert.AreEqual(new Int2(3, 4), script[0].Ghost[0].Cell);
             Assert.AreEqual(Dir.West, script[0].Ghost[0].Direction);
             Assert.AreEqual(BuildKind.Belt, script[0].Ghost[1].Build);
@@ -643,13 +643,13 @@ namespace Facet.Tests
         [Test]
         public void Tutorial_ANullRow_IsALineThatCanNeverTick()
         {
-            // A hole is not a PlaceDrill line: that would tick the moment any drill stands, which is what a
+            // A hole is not a real step: it must never tick on its own, which is what a
             // broken row must not be allowed to do.
             _asset.TutorialTasks = new[]
             {
-                new MapAsset.TutorialTaskRow { Step = TutorialStep.PlaceDrill, Text = "Drill." },
+                new MapAsset.TutorialTaskRow { Step = TutorialStep.BankShape, Text = "Mine." },
                 null,
-                new MapAsset.TutorialTaskRow { Step = TutorialStep.BankShape, Text = "Bank." },
+                new MapAsset.TutorialTaskRow { Step = TutorialStep.ArmTurret, Text = "Arm." },
             };
 
             TutorialScript script = _asset.ToCore().Tutorial;
@@ -665,7 +665,7 @@ namespace Facet.Tests
         {
             _asset.TutorialTasks = new[]
             {
-                new MapAsset.TutorialTaskRow { Step = TutorialStep.PlaceDrill, Text = "  " },
+                new MapAsset.TutorialTaskRow { Step = TutorialStep.BankShape, Text = "  " },
             };
 
             AssertProblem(_asset.Validate(), MapProblemKind.TutorialLineWithoutText, new Int2(-1, -1));
@@ -678,13 +678,13 @@ namespace Facet.Tests
             // card onto the map - so the painting window says so, once for an over-long line and once for an
             // over-long hint. The line at exactly the budget is the boundary the rule must not trip on.
             _asset.Unlocked = Operators.All;
-            _asset.TutorialStarting = new[] { BuildKind.Drill };
+            _asset.TutorialStarting = new[] { BuildKind.Belt };
             _asset.TutorialTasks = new[]
             {
-                new MapAsset.TutorialTaskRow { Step = TutorialStep.PlaceDrill, Text = new string('x', 89) },
+                new MapAsset.TutorialTaskRow { Step = TutorialStep.BankShape, Text = new string('x', 89) },
                 new MapAsset.TutorialTaskRow
                 {
-                    Step = TutorialStep.BankShape, Text = new string('x', 88), Hint = new string('x', 89),
+                    Step = TutorialStep.ArmTurret, Text = new string('x', 88), Hint = new string('x', 89),
                 },
             };
 
@@ -707,7 +707,7 @@ namespace Facet.Tests
             {
                 new MapAsset.TutorialTaskRow
                 {
-                    Step = TutorialStep.PlaceDrill, Text = "Drill.", Target = new Vector2Int(12, 3),
+                    Step = TutorialStep.BankShape, Text = "Mine.", Target = new Vector2Int(12, 3),
                 },
             };
 
@@ -720,7 +720,7 @@ namespace Facet.Tests
             // The soft lock: the line can never tick, so the lesson never completes and every wave it holds
             // waits forever. Its own Opens cannot count - they pay out on the tick the line is satisfied.
             _asset.Unlocked = Operators.All;
-            _asset.TutorialStarting = new[] { BuildKind.Drill };
+            _asset.TutorialStarting = new[] { BuildKind.Belt };
             _asset.TutorialTasks = new[]
             {
                 new MapAsset.TutorialTaskRow
@@ -755,19 +755,19 @@ namespace Facet.Tests
             // with the text because it is the map's own words about the map's own machine, and an empty one is
             // a line nobody gets stuck on rather than a missing field.
             _asset.Unlocked = Operators.All;
-            _asset.TutorialStarting = new[] { BuildKind.Drill };
+            _asset.TutorialStarting = new[] { BuildKind.Belt };
             _asset.TutorialTasks = new[]
             {
                 new MapAsset.TutorialTaskRow
                 {
-                    Step = TutorialStep.PlaceDrill, Text = "Drill the vein.",
-                    Hint = "Press 2, then click a tile of the vein.",
+                    Step = TutorialStep.BankShape, Text = "Mine the vein.",
+                    Hint = "Press 1, then drag from the vein.",
                 },
-                new MapAsset.TutorialTaskRow { Step = TutorialStep.BankShape, Text = "Bank a shape." },
+                new MapAsset.TutorialTaskRow { Step = TutorialStep.ArmTurret, Text = "Arm a turret." },
             };
 
             TutorialScript script = _asset.ToCore().Tutorial;
-            Assert.AreEqual("Press 2, then click a tile of the vein.", script[0].Hint);
+            Assert.AreEqual("Press 1, then drag from the vein.", script[0].Hint);
             Assert.AreEqual(string.Empty, script[1].Hint, "a line with no hint says nothing extra");
         }
 
@@ -778,7 +778,7 @@ namespace Facet.Tests
             // the lesson never completes and every wave it gates waits forever. It is a problem to report, not
             // an exception to raise where the designer cannot act on it.
             _asset.Unlocked = Operators.All;
-            _asset.TutorialStarting = new[] { BuildKind.Drill };
+            _asset.TutorialStarting = new[] { BuildKind.Belt };
             _asset.TutorialTasks = new[]
             {
                 new MapAsset.TutorialTaskRow { Step = (TutorialStep)99, Text = "A lesson from a newer build." },
@@ -814,13 +814,13 @@ namespace Facet.Tests
         public void Validate_ATutorialThatCanBeTaught_HasNoTutorialProblems()
         {
             _asset.Unlocked = Operators.All;
-            _asset.TutorialStarting = new[] { BuildKind.Drill };
+            _asset.TutorialStarting = new[] { BuildKind.Belt };
             _asset.TutorialTasks = new[]
             {
                 new MapAsset.TutorialTaskRow
                 {
-                    Step = TutorialStep.PlaceDrill, Text = "Drill the vein.", Target = new Vector2Int(7, 7),
-                    Opens = new[] { BuildKind.Belt, BuildKind.Cutter },
+                    Step = TutorialStep.BankShape, Text = "Mine the vein.", Target = new Vector2Int(7, 7),
+                    Opens = new[] { BuildKind.Cutter },
                 },
                 new MapAsset.TutorialTaskRow
                 {

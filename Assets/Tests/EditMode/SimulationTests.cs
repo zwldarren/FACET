@@ -96,28 +96,6 @@ namespace Facet.Tests
         }
 
         [Test]
-        public void TheSortersFilter_ChangesWhilePaused_LikeTheRestOfThePointerState()
-        {
-            // The picker's click is a card click, not a gesture, so the paused branch applies it with the
-            // selection and the ghost's facing rather than swallowing it - a player re-routing a line
-            // while the run is held expects the setting to stick, and the card keeps promising the click
-            // works ("click a quadrant to change it"). The shipped sorter routes for circles, so the test
-            // asks for squares: a filter the machine did not already carry.
-            SimWorld world = Sim.NewEnduringWorld();
-            Int2 cell = new Int2(2, 2);
-            Sim.Place(world, BuildKind.Sorter, cell, Dir.East);
-
-            world.Paused = true;
-            world.Tick(new InputCommand(filterSet: true, setFilter: ShapeFilter.Has(Quad.Square),
-                filterCell: cell));
-
-            MachineState sorter = Sim.MachineAt(world, cell);
-            Assert.AreEqual(FilterMode.Mineral, sorter.Filter.Mode, "the picker's click stuck while paused");
-            Assert.AreEqual(Quad.Square, sorter.Filter.Mineral, "and it now routes for squares");
-            Assert.AreEqual(0, world.TickCount, "and the world itself still did not advance");
-        }
-
-        [Test]
         public void RestartRequested_RebuildsTheRun_OnTheNextTick()
         {
             // The HUD's restart button cannot reach into the middle of a run any more than its start-wave
@@ -219,21 +197,20 @@ namespace Facet.Tests
                 terrain.Set(cell, kind);
 
                 Assert.IsFalse(terrain.CanLayBelt(cell), kind + " takes no transport");
-                Assert.IsFalse(terrain.CanPlaceMachine(cell, needsOre: false), kind + " takes no machine");
+                Assert.IsFalse(terrain.CanPlaceMachine(cell), kind + " takes no machine");
                 Assert.IsFalse(terrain.Walkable(cell), "and nothing walks it");
                 Assert.IsTrue(kind.IsObstacle(), kind + " is ground the read cursor will describe");
             }
 
-            // Ore is the one ground with an exception, and it is the drill's: the vein takes the machine
-            // that mines it, and nothing else.
+            // Ore takes belts (which mine it) and refuses machines.
             terrain.SetOre(cell, Quad.Circle);
-            Assert.IsTrue(terrain.CanPlaceMachine(cell, needsOre: true), "a vein takes a drill");
-            Assert.IsFalse(terrain.CanPlaceMachine(cell, needsOre: false), "and nothing else");
+            Assert.IsTrue(terrain.CanLayBelt(cell), "a vein takes a belt");
+            Assert.IsFalse(terrain.CanPlaceMachine(cell), "and no machine");
 
-            // Plain ground is the mirror image of that.
+            // Plain ground takes both.
             terrain.Set(cell, TerrainKind.Ground);
-            Assert.IsTrue(terrain.CanPlaceMachine(cell, needsOre: false));
-            Assert.IsFalse(terrain.CanPlaceMachine(cell, needsOre: true), "a drill needs something to mine");
+            Assert.IsTrue(terrain.CanPlaceMachine(cell));
+            Assert.IsTrue(terrain.CanLayBelt(cell));
             Assert.IsTrue(terrain.Walkable(cell));
         }
 

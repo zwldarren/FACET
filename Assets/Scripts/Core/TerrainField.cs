@@ -21,8 +21,8 @@ namespace Facet.Core
     /// redraws the ground needs one comparison and no tick of its own.
     ///
     /// <b>Terrain is deliberately not a <see cref="TileKind"/>.</b> The kind array answers "what is
-    /// standing on this tile"; this one answers "what is the ground". A drill on a vein is
-    /// <see cref="TileKind.Drill"/> above <see cref="TerrainKind.Ore"/>, and both answers survive the
+    /// standing on this tile"; this one answers "what is the ground". A belt on a vein sits above
+    /// <see cref="TerrainKind.Ore"/>, and both answers survive the
     /// other's changes - keeping them in one byte made every terrain rule a special case of a building
     /// rule.
     ///
@@ -56,7 +56,7 @@ namespace Facet.Core
         public bool HasOre(Int2 cell) => KindAt(cell) == TerrainKind.Ore;
 
         /// <summary>The mineral a cell yields, or <see cref="Quad.Empty"/> where the ground is not
-        /// ore. The one answer to "what is under there", so the drill, the icon in the ground and the
+        /// ore. The one answer to "what is under there", so belt mining, the icon in the ground and the
         /// read cursor cannot disagree.</summary>
         public Quad OreAt(Int2 cell)
         {
@@ -84,27 +84,20 @@ namespace Facet.Core
 
         /// <summary>
         /// May transport be laid here? In bounds, nothing standing there, and ground that takes one -
-        /// ground and ore, so a belt run can cross a vein.
-        ///
-        /// Ore qualifying is the point, not a technicality: a drill pushes its item onto the tile beside
-        /// it, so inside a wider vein every neighbour is ore. Transport crosses ore; only the machine
-        /// rule (<see cref="CanPlaceMachine"/>) reserves a patch for the drill that mines it.
+        /// ground and ore, so a belt run can cross and mine a vein.
         /// </summary>
         public bool CanLayBelt(Int2 cell)
             => _grid.InBounds(cell) && _grid.Get(cell) == TileKind.Empty && KindAt(cell).AllowsBelt();
 
         /// <summary>
-        /// May a machine be built here? <paramref name="needsOre"/> is the drill's one difference: a drill
-        /// is the only machine that may stand on a vein (that is what "mined" means), and a vein is the
-        /// only ground that takes it. Every other machine wants plain ground, so rock, water and the void
+        /// May a machine be built here? Machines want plain ground, so ore, rock, water and the void
         /// take nothing at all.
         /// </summary>
-        public bool CanPlaceMachine(Int2 cell, bool needsOre)
+        public bool CanPlaceMachine(Int2 cell)
         {
             if (!_grid.InBounds(cell) || _grid.Get(cell) != TileKind.Empty) return false;
 
-            TerrainKind kind = KindAt(cell);
-            return needsOre ? kind == TerrainKind.Ore : kind.AllowsMachine();
+            return KindAt(cell).AllowsMachine();
         }
 
         /// <summary>
@@ -125,7 +118,7 @@ namespace Facet.Core
             if (kind != TerrainKind.Ore) _mineral[i] = Quad.Empty;
         }
 
-        /// <summary>Stamp an ore tile: the ground a drill mines. The one place ore and its mineral are
+        /// <summary>Stamp an ore tile: the ground belts mine. The one place ore and its mineral are
         /// written together, so "is this ore" and "what does it yield" can never disagree.</summary>
         public void SetOre(Int2 cell, Quad mineral)
         {

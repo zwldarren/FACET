@@ -14,7 +14,7 @@ namespace Facet.Core
     public enum BuildKind : byte
     {
         Belt = 0,
-        Drill = 1,
+        // 1 was retired. Left unused so map assets keep their BuildKind ordinals.
 
         /// <summary>Splits one item along the line its facing selects, over the two tiles it stands on.
         /// Both pieces leave by the front, one of them a lane over, and a buffer per lane means one blocked
@@ -33,9 +33,7 @@ namespace Facet.Core
         Pipe = 5,
         Splitter = 6,
 
-        /// <summary>Routes by shape: what its filter matches leaves by the side it faces, everything else
-        /// by the other wired outlets. The filter is either an exact item or "contains this mineral".</summary>
-        Sorter = 7,
+        // 7 was Sorter. Retired and not to be reused so map assets keep their BuildKind ordinals.
 
         /// <summary>Cheap, high-HP and behaviourless: the maze tool the siege mechanic needs. It has no
         /// <see cref="BehaviorKind"/>, so it is placed and forgotten - it just stands and soaks.</summary>
@@ -65,13 +63,10 @@ namespace Facet.Core
         public static int Count => ContentDatabase.Default.BuildKinds.Length;
 
         /// <summary>
-        /// Is this kind kept off the player's bar? The drill and the wall are retired from play: a belt laid
-        /// on ore mines it (<see cref="BeltMining"/>), which is one building fewer to learn before the first
-        /// coin, and the wall was a tool no lesson taught and no map asked for. Both stay in the content table
-        /// and in the simulation - a map may still stand one, and the rules that read them are unchanged - but
-        /// the bar has no key for them and the hotkeys ignore them.
+        /// Is this kind kept off the player's bar? The wall is retired from play: no lesson teaches it
+        /// and no map asks for it, so the bar has no key for it and hotkeys ignore it.
         /// </summary>
-        public static bool Retired(BuildKind kind) => kind == BuildKind.Drill || kind == BuildKind.Wall;
+        public static bool Retired(BuildKind kind) => kind == BuildKind.Wall;
 
         /// <summary>What a placement of this kind puts on the tile.</summary>
         public static TileKind TileFor(BuildKind kind) => ContentDatabase.Default.Machine(kind).Tile;

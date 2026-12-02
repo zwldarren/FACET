@@ -13,8 +13,7 @@ namespace Facet.Core
         /// <summary>Something already stands on the tile: a belt, a machine, or the Core.</summary>
         Occupied = 1,
 
-        /// <summary>Wrong ground: a drill needs a shape patch under it, every other machine bare
-        /// ground.</summary>
+        /// <summary>Wrong ground: machines require bare ground.</summary>
         BadGround = 2,
 
         /// <summary>Outside the map.</summary>

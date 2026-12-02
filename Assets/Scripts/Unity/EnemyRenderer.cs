@@ -231,11 +231,40 @@ namespace Facet.Game
                     AppendFeedbackRing(at, r, look.StrokePixels + 2f, edge);
                     AppendFeedbackRing(at, r, look.StrokePixels, colour);
                 }
-                // Dark numerals remain legible on the light map even when the impact flash is white.
-                Color number = Colors.Outline;
-                number.a *= 1f - t;
-                AppendFeedbackNumber(e.Amount, at + new Vector2(0.55f,
-                    Colors.DemandFigureRadius + (10f + 12f * t) * WorldPerPixel), number);
+                // Weakness hits pop larger in vivid red with a crisp shadow; resisted hits stay small and muted.
+                float rise = ViewFeedback.EaseOutQuad(t);
+                if (marks == 2)
+                {
+                    float pop = Mathf.Lerp(1.22f, 1f, ViewFeedback.EaseOutQuad(Mathf.Clamp01(t * 4f)));
+                    float numScale = 1.65f * pop;
+                    float alpha = 1f - Mathf.Clamp01((t - 0.35f) / 0.65f);
+                    Vector2 numPos = at + new Vector2(0.42f,
+                        Colors.DemandFigureRadius + (12f + 20f * rise) * WorldPerPixel);
+
+                    Color shadow = Colors.Outline;
+                    shadow.a *= alpha * 0.85f;
+                    AppendFeedbackNumber(e.Amount, numPos + new Vector2(1.2f, -1.2f) * WorldPerPixel, shadow, numScale);
+
+                    Color number = new Color(0.92f, 0.14f, 0.12f, alpha);
+                    AppendFeedbackNumber(e.Amount, numPos, number, numScale);
+                }
+                else if (marks == 1)
+                {
+                    float numScale = 0.72f;
+                    Color number = Color.Lerp(Colors.Outline, Colors.Platform, 0.42f);
+                    number.a *= 1f - t;
+                    Vector2 numPos = at + new Vector2(0.42f,
+                        Colors.DemandFigureRadius + (8f + 10f * rise) * WorldPerPixel);
+                    AppendFeedbackNumber(e.Amount, numPos, number, numScale);
+                }
+                else
+                {
+                    Color number = Colors.Outline;
+                    number.a *= 1f - t;
+                    Vector2 numPos = at + new Vector2(0.42f,
+                        Colors.DemandFigureRadius + (10f + 14f * rise) * WorldPerPixel);
+                    AppendFeedbackNumber(e.Amount, numPos, number, 1f);
+                }
             }
         }
 

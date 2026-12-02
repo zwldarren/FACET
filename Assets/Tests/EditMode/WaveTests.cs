@@ -233,7 +233,7 @@ namespace Facet.Tests
         [Test]
         public void OneFedTurret_HoldsTheWave_AndAJamInItsLineDoesNot()
         {
-            // The wave, two ways: the same defence both times (a drill on the rig's second vein, a cutter
+            // The wave, two ways: the same defence both times (a belt on the rig's second vein, a cutter
             // mid-line, and a turret covering the lane into the Core's north face), differing only in one jammed
             // segment. A fed turret holds the wave and hands the clock to the intermission; a jammed line loses.
             SimWorld held = Sim.Rig();
@@ -272,7 +272,7 @@ namespace Facet.Tests
 
         /// <summary>
         /// Let the line fill before calling the wave, as a player would with the opening countdown's time: the
-        /// drill &gt; cutter &gt; gun route plus the cutter's 1.5 s cut takes a few seconds before the
+        /// belt &gt; cutter &gt; gun route plus the cutter's 1.5 s cut takes a few seconds before the
         /// first shot is possible, and the rig's opening allows sixty.
         /// </summary>
         private static void Prime(SimWorld world) => Sim.Tick(world, (int)(35 * SimConfig.TickRate));

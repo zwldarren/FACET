@@ -14,12 +14,11 @@ namespace Facet.Tests
     {
         private static readonly Int2 Ore = new Int2(3, 3);
 
-        /// <summary>A world with a drill standing on a patch at (3,3) - something worth reading.</summary>
-        private static SimWorld WorldWithADrill()
+        /// <summary>A world with a rotator standing at (3,3) - something worth reading.</summary>
+        private static SimWorld WorldWithARotator()
         {
             SimWorld world = Sim.NewWorld(16, 10);
-            world.Terrain.SetOre(Ore, Quad.Circle);
-            Sim.Place(world, BuildKind.Drill, Ore, Dir.East);
+            Sim.Place(world, BuildKind.Rotator, Ore, Dir.East);
             return world;
         }
 
@@ -77,7 +76,7 @@ namespace Facet.Tests
         public void ACommandWithNoSelection_PlacesNothing()
         {
             // The click that reads a building is the same press that used to build one. With nothing
-            // selected it must do neither: no drill on the patch under the cursor, no run behind it, no
+            // selected it must do neither: no machine on the patch under the cursor, no run behind it, no
             // shapes spent.
             SimWorld world = Sim.NewWorld(16, 10);
             world.Terrain.SetOre(Ore, Quad.Circle);
@@ -97,10 +96,10 @@ namespace Facet.Tests
         [Test]
         public void ClickingWithNothingSelected_PinsTheBuildingUnderIt()
         {
-            SimWorld world = WorldWithADrill();
+            SimWorld world = WorldWithARotator();
 
             world.Tick(Click(Ore));
-            Assert.AreEqual(Ore, world.InspectedCell, "the click reads the drill under it");
+            Assert.AreEqual(Ore, world.InspectedCell, "the click reads the rotator under it");
 
             var grass = new Int2(9, 9);
             world.Tick(Click(grass));
@@ -156,10 +155,10 @@ namespace Facet.Tests
             // only ever told what the selection ended up being.
             var input = new BuildInput();
 
-            input.RequestSelect(BuildKind.Drill);
-            Assert.AreEqual(BuildKind.Drill, input.Snapshot().Selected, "the first ask selects it");
+            input.RequestSelect(BuildKind.Belt);
+            Assert.AreEqual(BuildKind.Belt, input.Snapshot().Selected, "the first ask selects it");
 
-            input.RequestSelect(BuildKind.Drill);
+            input.RequestSelect(BuildKind.Belt);
             Assert.IsNull(input.Snapshot().Selected, "and asking again drops it");
 
             input.RequestSelect(BuildKind.Turret);
@@ -201,7 +200,7 @@ namespace Facet.Tests
         [Test]
         public void SelectingSomething_DropsTheReadPin()
         {
-            SimWorld world = WorldWithADrill();
+            SimWorld world = WorldWithARotator();
             world.Tick(Click(Ore));
 
             world.Tick(new InputCommand(cursorCell: Ore, selected: BuildKind.Belt));
@@ -214,12 +213,12 @@ namespace Facet.Tests
         [Test]
         public void RemovingWhatIsPinned_ClearsTheReadPin()
         {
-            SimWorld world = WorldWithADrill();
+            SimWorld world = WorldWithARotator();
             world.Tick(Click(Ore));
 
             world.Tick(Gesture.Removal(Ore));
 
-            Assert.IsFalse(world.Machines.Has(Ore), "the drill is gone");
+            Assert.IsFalse(world.Machines.Has(Ore), "the rotator is gone");
             Assert.IsFalse(world.TileGrid.InBounds(world.InspectedCell),
                 "and the card must not go on describing the hole it left");
         }
@@ -229,7 +228,7 @@ namespace Facet.Tests
         {
             // Reading the base is what a paused player does. The pin is input state, not a world
             // change, so it lands on the same tick as the click without advancing the run.
-            SimWorld world = WorldWithADrill();
+            SimWorld world = WorldWithARotator();
             world.Paused = true;
 
             world.Tick(Click(Ore));

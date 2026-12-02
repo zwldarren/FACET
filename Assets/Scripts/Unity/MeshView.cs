@@ -336,7 +336,7 @@ namespace Facet.Game
         // Seven-segment digits have no font dependency and generate no strings or label objects.
         private static readonly int[] FeedbackDigits = { 63, 6, 91, 79, 102, 109, 125, 7, 127, 111 };
 
-        protected void AppendFeedbackNumber(float value, Vector2 at, Color colour)
+        protected void AppendFeedbackNumber(float value, Vector2 at, Color colour, float scale = 1f)
         {
             // The damage event carries its actual amount. Show up to two fractional digits so a
             // custom non-integer gun is not rounded into a misleading full/half readout.
@@ -346,7 +346,7 @@ namespace Facet.Game
             int divisor = whole >= 1000 ? 1000 : whole >= 100 ? 100 : whole >= 10 ? 10 : 1;
             int digits = divisor == 1000 ? 4 : divisor == 100 ? 3 : divisor == 10 ? 2 : 1;
             int decimals = fraction == 0 ? 0 : fraction % 10 == 0 ? 1 : 2;
-            float unit = WorldPerPixel * 1.5f;
+            float unit = WorldPerPixel * 1.5f * Mathf.Max(0.25f, scale);
             float width = digits * 4f + (decimals > 0 ? 1.5f + decimals * 4f : 0f);
             at.x -= width * unit * 0.5f;
             for (; divisor > 0; divisor /= 10)
@@ -469,7 +469,7 @@ namespace Facet.Game
             AppendShadowSilhouette(points, offset, ShadowDrop * Colors.ShadowSpread, SoftShadow);
         }
 
-        /// <summary>The shadow of a rectangular part - a drill's frame bar, a wall's inset block.</summary>
+        /// <summary>The shadow of a rectangular part, such as a wall's inset block.</summary>
         protected void AppendShadowRect(float minX, float minY, float maxX, float maxY)
         {
             if (!CastsShadows) return;

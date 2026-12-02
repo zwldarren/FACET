@@ -97,7 +97,9 @@ namespace Facet.Game
             // Keep rebuilding through the final clean frame so an expired/disabled flash cannot stick.
             CoreState core = World.Core;
             float age = ImpactAge();
-            bool animating = age >= 0f && age < 1f;
+            bool needsIncome = World.Status == GameStatus.Playing
+                && !CoreSinkSystem.HasInboundBelt(World.TileGrid, World.Belts, core.Cell);
+            bool animating = (age >= 0f && age < 1f) || needsIncome;
             if (animating || _wasAnimating) MarkDirty();
             _wasAnimating = animating;
             if (core.Cell == _seenCell && Mathf.Abs(core.HealthFraction - _seenFraction) < 0.001f) return;
@@ -130,6 +132,7 @@ namespace Facet.Game
                 // on the ground, so it is what drops the shadow under an authored body.
                 AppendShadow(_block, origin + _core.Offset);
                 DrawSprite(_core, centre, FlashTint(tint));
+                AppendIntakeCue(core.Cell, origin);
                 AppendCoreImpact(origin);
                 EndSprites();
                 return;
@@ -157,8 +160,66 @@ namespace Facet.Game
                 AppendPolygonOutline(_rule, origin,
                     Color.Lerp(emblem, healthy, Mathf.Clamp(Colors.CoreBlock.EmblemRuleLight, 0f, 1f)), width);
 
+            AppendIntakeCue(core.Cell, origin);
             AppendCoreImpact(origin);
             EndSprites();
+        }
+
+        /// <summary>When no belt feeds the Core yet, pulse inward intake arrows along its open edges so the
+        /// player never forgets to route an ore belt home for income. Disappears the moment any belt points in.</summary>
+        private void AppendIntakeCue(Int2 coreCell, Vector2 origin)
+        {
+            if (World.Status != GameStatus.Playing) return;
+            if (CoreSinkSystem.HasInboundBelt(World.TileGrid, World.Belts, coreCell)) return;
+
+            float pulse = 0.5f + 0.5f * Mathf.Sin(_seconds * 4.2f);
+            Color arrow = Color.Lerp(Colors.HudAccent, Colors.BeltBlocked, pulse * 0.45f);
+            arrow.a = Mathf.Lerp(0.45f, 0.95f, pulse);
+            float nudge = (pulse - 0.5f) * 0.07f;
+
+            Palette.MachineLook look = Colors.Machines;
+            float back = look.ChevronBack * 1.05f;
+            float halfW = look.ChevronHalfWidth * 1.25f;
+            float len = look.ChevronLength * 1.25f;
+            float size = CoreState.Size;
+
+            // North edge (arrows point South into Core)
+            if (SideOpen(coreCell, 0, CoreState.Size, horizontal: true))
+            {
+                AppendChevron(new Vector2(origin.x + 1.25f, origin.y + size - 0.28f - nudge), Dir.South, back, halfW, len, arrow);
+                AppendChevron(new Vector2(origin.x + size - 1.25f, origin.y + size - 0.28f - nudge), Dir.South, back, halfW, len, arrow);
+            }
+            // South edge (arrows point North into Core)
+            if (SideOpen(coreCell, 0, -1, horizontal: true))
+            {
+                AppendChevron(new Vector2(origin.x + 1.25f, origin.y + 0.28f + nudge), Dir.North, back, halfW, len, arrow);
+                AppendChevron(new Vector2(origin.x + size - 1.25f, origin.y + 0.28f + nudge), Dir.North, back, halfW, len, arrow);
+            }
+            // West edge (arrows point East into Core)
+            if (SideOpen(coreCell, -1, 0, horizontal: false))
+            {
+                AppendChevron(new Vector2(origin.x + 0.28f + nudge, origin.y + 1.25f), Dir.East, back, halfW, len, arrow);
+                AppendChevron(new Vector2(origin.x + 0.28f + nudge, origin.y + size - 1.25f), Dir.East, back, halfW, len, arrow);
+            }
+            // East edge (arrows point West into Core)
+            if (SideOpen(coreCell, CoreState.Size, 0, horizontal: false))
+            {
+                AppendChevron(new Vector2(origin.x + size - 0.28f - nudge, origin.y + 1.25f), Dir.West, back, halfW, len, arrow);
+                AppendChevron(new Vector2(origin.x + size - 0.28f - nudge, origin.y + size - 1.25f), Dir.West, back, halfW, len, arrow);
+            }
+        }
+
+        private bool SideOpen(Int2 coreCell, int offsetX, int offsetY, bool horizontal)
+        {
+            for (int i = 0; i < CoreState.Size; i++)
+            {
+                Int2 cell = horizontal
+                    ? new Int2(coreCell.X + i, coreCell.Y + offsetY)
+                    : new Int2(coreCell.X + offsetX, coreCell.Y + i);
+                if (!World.Terrain.KindAt(cell).IsObstacle())
+                    return true;
+            }
+            return false;
         }
 
         private float ImpactAge()

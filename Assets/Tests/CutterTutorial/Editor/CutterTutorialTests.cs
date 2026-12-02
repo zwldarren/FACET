@@ -38,7 +38,7 @@ namespace Facet.Tests
         [Test]
         public void ExistingSerializedStepNumbersArePreserved()
         {
-            Assert.AreEqual(0, (int)TutorialStep.PlaceDrill);
+            Assert.AreEqual(1, (int)TutorialStep.BankShape);
             Assert.AreEqual(3, (int)TutorialStep.MakeHalf);
             Assert.AreEqual(14, (int)TutorialStep.ClearWave);
             Assert.Greater((int)TutorialStep.SelectCutter, 14);

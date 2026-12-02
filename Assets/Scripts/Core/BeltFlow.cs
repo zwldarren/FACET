@@ -14,7 +14,7 @@ namespace Facet.Core
     ///
     /// <list type="bullet">
     /// <item>A belt carries the sum of what flows into it: every belt pointing at it, the splitter it is an
-    /// outlet of, and the pipe that lands on it. Anything else that delivers - a drill, an operator - starts a
+    /// outlet of, and the pipe that lands on it. Anything else that delivers - ore mining, an operator - starts a
     /// line rather than adding to one, so a belt never carries fewer than 1.</item>
     /// <item>A splitter shares what comes in across its outlets, rounded up: two in and one out is 2, one in
     /// and two out is 1 each, three in and two out is 2 each. Rounding up is what keeps the outlets able to
@@ -106,21 +106,24 @@ namespace Facet.Core
                     continue;
                 }
 
-                // A splitter feeds this belt when it is one of its outlets: seen from the splitter, this belt
-                // is on its far side, and an outlet is any belt there that does not point back in.
-                if (Is(next, BehaviorKind.Splitter, out _) &&
+                // A 1x2 splitter feeds this belt when this belt sits directly in front of either of its two
+                // lanes (facing into it) and does not point back into the splitter.
+                if (Is(next, BehaviorKind.Splitter, out MachineState splitterState) &&
+                    splitterState.Direction == side.Opposite() &&
                     MachineDelivery.IsOutletDirection(belt.Direction, side.Opposite()))
-                    sum += SplitterShare(next);
-            }
+                {
+                    sum += SplitterShare(splitterState.Home, splitterState.Direction);
+                    continue;
+                }
 
-            // A pipe two cells behind, facing this way, lands its items here.
-            for (int p = 0; p < MachineDelivery.Ports.Length; p++)
-            {
-                Dir facing = MachineDelivery.Ports[p];
-                Int2 pipe = cell - facing.Offset() * 2;
-                if (!_grid.InBounds(pipe)) continue;
-                if (Is(pipe, BehaviorKind.Pipe, out MachineState state) && state.Direction == facing)
-                    sum += Intake(pipe);
+                // A pipe's exit tile directly behind this belt, facing into it, hands on its entry tile's flow.
+                if (Is(next, BehaviorKind.Pipe, out MachineState pipeState) &&
+                    next != pipeState.Home &&
+                    pipeState.Direction == side.Opposite() &&
+                    MachineDelivery.IsOutletDirection(belt.Direction, side.Opposite()))
+                {
+                    sum += Intake(pipeState.Home, excludedSide: pipeState.Direction);
+                }
             }
 
             _visiting[index] = false;
@@ -130,25 +133,33 @@ namespace Facet.Core
             return lines;
         }
 
-        /// <summary>What each of a splitter's outlets carries: everything coming in, shared across the outlets
-        /// and rounded up. The outlets are counted by the same rule the splitter pushes by
-        /// (<see cref="MachineDelivery.IsOutput"/>), so a belt the hub would deal to is a belt it shares
-        /// with.</summary>
-        private int SplitterShare(Int2 splitter)
+        /// <summary>What each of a 1x2 splitter's front outlets carries: everything coming into its two
+        /// back ports, shared across the connected front outlets and rounded up.</summary>
+        private int SplitterShare(Int2 home, Dir facing)
         {
-            int outlets = 0;
-            for (int p = 0; p < MachineDelivery.Ports.Length; p++)
-                if (MachineDelivery.IsOutput(_belts, splitter, MachineDelivery.Ports[p])) outlets++;
+            Int2 laneCell = home + MachineFootprint.LaneOf(facing).Offset();
+            Dir back = facing.Opposite();
 
+            int outlets = 0;
+            if (MachineDelivery.IsOutput(_belts, home, facing)) outlets++;
+            if (MachineDelivery.IsOutput(_belts, laneCell, facing)) outlets++;
             if (outlets == 0) return 0;
 
-            int incoming = Intake(splitter);
+            int incoming = BeltFeedAt(home + back.Offset(), facing)
+                         + BeltFeedAt(laneCell + back.Offset(), facing);
             return (incoming + outlets - 1) / outlets;
+        }
+
+        private int BeltFeedAt(Int2 cell, Dir requiredDirection)
+        {
+            if (!_grid.InBounds(cell)) return 0;
+            if (!_belts.TryGet(cell, out BeltState feeder)) return 0;
+            return feeder.Direction == requiredDirection ? LinesOf(_grid.Index(cell)) : 0;
         }
 
         /// <summary>The lines delivering into a building: every belt beside it pointing in. A building met
         /// again on the same walk is a loop through it, and adds nothing.</summary>
-        private int Intake(Int2 building)
+        private int Intake(Int2 building, Dir? excludedSide = null)
         {
             int index = _grid.Index(building);
             if (_visiting[index]) return 0;
@@ -158,6 +169,7 @@ namespace Facet.Core
             for (int p = 0; p < MachineDelivery.Ports.Length; p++)
             {
                 Dir side = MachineDelivery.Ports[p];
+                if (excludedSide.HasValue && side == excludedSide.Value) continue;
                 Int2 next = building + side.Offset();
                 if (_belts.TryGet(next, out BeltState feeder) && feeder.Direction == side.Opposite())
                     sum += LinesOf(_grid.Index(next));

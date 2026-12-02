@@ -137,12 +137,11 @@ namespace Facet.Tests
             Assert.IsTrue(world.CanPlace(BuildKind.Turret, bare, Dir.East), "plain ground takes anything");
             Assert.IsTrue(world.CanPlaceBelt(bare), "including a belt");
 
-            // Ore is the one ground with an exception, and it is the drill's alone.
+            // Ore takes belts (which mine it) and refuses machines.
             var ore = new Int2(4, 8);
             world.Terrain.SetOre(ore, Quad.Circle);
-            Assert.IsTrue(world.CanPlace(BuildKind.Drill, ore, Dir.East), "a vein takes the machine that mines it");
             Assert.IsFalse(world.CanPlace(BuildKind.Turret, ore, Dir.East));
-            Assert.IsTrue(world.CanPlaceBelt(ore), "and transport still crosses it");
+            Assert.IsTrue(world.CanPlaceBelt(ore), "a vein takes the belt that mines it");
         }
 
         [Test]
@@ -178,7 +177,7 @@ namespace Facet.Tests
 
             var world = new SimWorld(map, new SimConfig());
 
-            Sim.Place(world, BuildKind.Drill, ore, Dir.West);
+            Assert.IsTrue(world.TryPlaceBelt(ore, Dir.West));
             Assert.IsTrue(world.TryPlaceBelt(new Int2(6, 8), Dir.East));
 
             world.Tick(new InputCommand(restartPressed: true));
@@ -187,7 +186,7 @@ namespace Facet.Tests
             Assert.IsTrue(world.Terrain.HasOre(ore), "and so is the vein");
             Assert.AreEqual(Quad.Square, world.Terrain.OreAt(ore), "with its own mineral");
             Assert.AreEqual(TileKind.Empty, world.TileGrid.Get(ore), "with nothing standing on it");
-            Assert.IsTrue(world.TryPlace(BuildKind.Drill, ore, Dir.West), "so it can be drilled again");
+            Assert.IsTrue(world.TryPlaceBelt(ore, Dir.West), "so it can be mined again");
         }
 
         /// <summary>A world on a map whose whole point is its ground: no ore but what a test stamps, no

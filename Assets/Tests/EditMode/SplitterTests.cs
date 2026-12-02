@@ -23,25 +23,21 @@ namespace Facet.Tests
             return count;
         }
 
-        /// <summary>East of the hub at (4,5).</summary>
-        private static int East(SimWorld world) => CountWhere(world, p => p.X > 4.5f);
+        /// <summary>The left lane column north of (4,5).</summary>
+        private static int LeftOut(SimWorld world) => CountWhere(world, p => p.X >= 4f && p.X < 5f && p.Y > 5.5f);
 
-        /// <summary>West of the hub.</summary>
-        private static int West(SimWorld world) => CountWhere(world, p => p.X < 3.5f);
-
-        /// <summary>The column north of the hub.</summary>
-        private static int North(SimWorld world) => CountWhere(world, p => p.X >= 4f && p.X < 5f && p.Y > 5.5f);
+        /// <summary>The right lane column north of (5,5).</summary>
+        private static int RightOut(SimWorld world) => CountWhere(world, p => p.X >= 5f && p.X < 6f && p.Y > 5.5f);
 
         [Test]
         public void OneIn_TwoOut_Alternates()
         {
-            // South input, east and west outputs: four circles in, dealt alternately like cards. The
-            // round-robin is what lets one cutter share two guns evenly.
+            // 1x2 balancer facing North at (4,5) & (5,5): one input at (4,4), two outputs at (4,6) & (5,6).
             SimWorld world = Sim.NewWorld(20, 12);
             Sim.LayRun(world, new Int2(4, 4), Dir.North, 1);
             Sim.Place(world, BuildKind.Splitter, Hub, Dir.North);
-            Sim.LayRun(world, new Int2(5, 5), Dir.East, 2);    // east line
-            Sim.LayRun(world, new Int2(3, 5), Dir.West, 3);    // west line
+            Sim.LayRun(world, new Int2(4, 6), Dir.North, 3);
+            Sim.LayRun(world, new Int2(5, 6), Dir.North, 3);
 
             for (int i = 0; i < 4; i++)
             {
@@ -50,70 +46,68 @@ namespace Facet.Tests
             }
             Sim.Tick(world, 120);
 
-            Assert.AreEqual(2, East(world), "two went east");
-            Assert.AreEqual(2, West(world), "two went west");
+            Assert.AreEqual(2, LeftOut(world), "two went out the left lane");
+            Assert.AreEqual(2, RightOut(world), "two went out the right lane");
             Assert.AreEqual(4, Sim.ItemCount(world), "a splitter moves items, it never eats them");
-            Assert.AreEqual(Shape.None, Sim.MachineAt(world, Hub).Carried, "and the hub empties");
+            Assert.AreEqual(Shape.None, Sim.MachineAt(world, Hub).Carried, "and the balancer empties");
         }
 
         [Test]
-        public void ThreeIn_OneOut_Merges()
+        public void TwoIn_OneOut_Merges()
         {
-            // The same building as a merger: three lines pointing in, one pointing away. All three items
-            // leave north - which one goes first is the fixed port order, not chance.
+            // 2-to-1 merge: two back inputs at (4,4) and (5,4), one front output at (4,6).
             SimWorld world = Sim.NewWorld(20, 12);
-            Sim.LayRun(world, new Int2(4, 4), Dir.North, 1);   // south in
-            Sim.LayRun(world, new Int2(3, 5), Dir.East, 1);    // west in
-            Sim.LayRun(world, new Int2(5, 5), Dir.West, 1);    // east in
+            Sim.LayRun(world, new Int2(4, 4), Dir.North, 1);
+            Sim.LayRun(world, new Int2(5, 4), Dir.North, 1);
             Sim.Place(world, BuildKind.Splitter, Hub, Dir.North);
-            Sim.LayRun(world, new Int2(4, 6), Dir.North, 3);   // north out
+            Sim.LayRun(world, new Int2(4, 6), Dir.North, 4);
 
             Assert.IsTrue(world.Belts.TrySpawnItem(new Int2(4, 4), Sim.Circle));
-            Assert.IsTrue(world.Belts.TrySpawnItem(new Int2(3, 5), Sim.TopHalfCircle));
-            Assert.IsTrue(world.Belts.TrySpawnItem(new Int2(5, 5), Sim.TopHalfCircle));
+            Assert.IsTrue(world.Belts.TrySpawnItem(new Int2(5, 4), Sim.TopHalfCircle));
+            Sim.Tick(world, 60);
+            Assert.IsTrue(world.Belts.TrySpawnItem(new Int2(4, 4), Sim.TopHalfCircle));
             Sim.Tick(world, 180);
 
-            Assert.AreEqual(3, North(world), "all three left by the one output");
+            Assert.AreEqual(3, LeftOut(world), "all three merged out the single front output");
             Assert.AreEqual(3, Sim.ItemCount(world));
         }
 
         [Test]
         public void TwoIn_TwoOut_Balances()
         {
-            // The balancer proper: two feeds, two destinations, dealing 2 and 2 out of 4 rather than 4 and 0.
-            // The round-robin is the whole point of putting one in.
+            // 2-to-2 balancer: two back feeds, two front outputs, dealing 2 and 2 out of 4.
             SimWorld world = Sim.NewWorld(20, 12);
-            Sim.LayRun(world, new Int2(4, 4), Dir.North, 1);   // south in
-            Sim.LayRun(world, new Int2(3, 5), Dir.East, 1);    // west in
+            Sim.LayRun(world, new Int2(4, 4), Dir.North, 1);
+            Sim.LayRun(world, new Int2(5, 4), Dir.North, 1);
             Sim.Place(world, BuildKind.Splitter, Hub, Dir.North);
-            Sim.LayRun(world, new Int2(5, 5), Dir.East, 2);    // east out
-            Sim.LayRun(world, new Int2(4, 6), Dir.North, 2);   // north out
+            Sim.LayRun(world, new Int2(4, 6), Dir.North, 3);
+            Sim.LayRun(world, new Int2(5, 6), Dir.North, 3);
 
             Assert.IsTrue(world.Belts.TrySpawnItem(new Int2(4, 4), Sim.Circle));
             Sim.Tick(world, 45);
-            Assert.IsTrue(world.Belts.TrySpawnItem(new Int2(3, 5), Sim.Circle));
+            Assert.IsTrue(world.Belts.TrySpawnItem(new Int2(5, 4), Sim.Circle));
             Sim.Tick(world, 45);
             Assert.IsTrue(world.Belts.TrySpawnItem(new Int2(4, 4), Sim.Circle));
             Sim.Tick(world, 45);
-            Assert.IsTrue(world.Belts.TrySpawnItem(new Int2(3, 5), Sim.Circle));
+            Assert.IsTrue(world.Belts.TrySpawnItem(new Int2(5, 4), Sim.Circle));
             Sim.Tick(world, 180);
 
-            Assert.AreEqual(2, East(world), "two went east");
-            Assert.AreEqual(2, North(world), "two went north");
+            Assert.AreEqual(2, LeftOut(world), "two went out the left lane");
+            Assert.AreEqual(2, RightOut(world), "two went out the right lane");
             Assert.AreEqual(4, Sim.ItemCount(world));
         }
 
         [Test]
         public void ABlockedOutput_IsSkipped_NotStuckBehind()
         {
-            // One output jammed solid: the hub deals around it. An overflow, not a deadlock.
+            // One front output jammed solid: the balancer deals around it to the free lane.
             SimWorld world = Sim.NewWorld(20, 12);
             Sim.LayRun(world, new Int2(4, 4), Dir.North, 1);
             Sim.Place(world, BuildKind.Splitter, Hub, Dir.North);
-            Sim.LayRun(world, new Int2(5, 5), Dir.East, 2);
-            Sim.LayRun(world, new Int2(3, 5), Dir.West, 2);
+            Sim.LayRun(world, new Int2(4, 6), Dir.North, 3);
+            Sim.LayRun(world, new Int2(5, 6), Dir.North, 3);
 
-            Assert.IsTrue(world.Belts.TryJam(new Int2(5, 5)), "the east output is jammed");
+            Assert.IsTrue(world.Belts.TryJam(new Int2(5, 6)), "the right output is jammed");
 
             for (int i = 0; i < 2; i++)
             {
@@ -121,21 +115,20 @@ namespace Facet.Tests
                 Sim.Tick(world, 60);
             }
 
-            Assert.AreEqual(2, West(world), "both went west instead");
-            Assert.IsFalse(world.Belts.HasItemAt(new Int2(5, 5)), "and none touched the jammed belt");
+            Assert.AreEqual(2, LeftOut(world), "both went out the free left lane instead");
+            Assert.IsFalse(world.Belts.HasItemAt(new Int2(5, 6)), "and none touched the jammed belt");
         }
 
         [Test]
         public void AFullOutput_Backpressures()
         {
-            // Nowhere to go at all: the hub holds its one item and stops taking, so the input line backs up
-            // behind it - the same honest wait a drill shows, not item loss.
+            // Nowhere to go at all: the balancer holds its one item and stops taking, so the input backs up.
             SimWorld world = Sim.NewWorld(20, 12);
-            Sim.LayRun(world, new Int2(4, 3), Dir.North, 2);   // south in: (4,3) (4,4)
+            Sim.LayRun(world, new Int2(4, 3), Dir.North, 2);   // back in: (4,3) (4,4)
             Sim.Place(world, BuildKind.Splitter, Hub, Dir.North);
-            Sim.LayRun(world, new Int2(5, 5), Dir.East, 1);    // the only output, one cell, full
+            Sim.LayRun(world, new Int2(4, 6), Dir.North, 1);   // the only output, one cell, full
 
-            Assert.IsTrue(world.Belts.TrySpawnItem(new Int2(5, 5), Sim.TopHalfCircle));   // parks there
+            Assert.IsTrue(world.Belts.TrySpawnItem(new Int2(4, 6), Sim.TopHalfCircle));
             Sim.Tick(world, 60);
 
             Assert.IsTrue(world.Belts.TrySpawnItem(new Int2(4, 3), Sim.Circle));
@@ -144,31 +137,29 @@ namespace Facet.Tests
             Sim.Tick(world, 120);
 
             Assert.AreEqual(Sim.Circle, Sim.MachineAt(world, Hub).Carried,
-                "the hub holds the one it took");
-            Assert.AreEqual(Sim.TopHalfCircle, Sim.ShapeAt(world, new Int2(5, 5)),
+                "the balancer holds the one it took");
+            Assert.AreEqual(Sim.TopHalfCircle, Sim.ShapeAt(world, new Int2(4, 6)),
                 "the full output is untouched");
             Assert.AreEqual(2, Sim.ItemCount(world),
-                "two items on belts - the one parked on the line and the blocker - plus the one the " +
-                "hub holds: three in the world, none lost");
+                "two items on belts plus the one held: none lost");
         }
 
         [Test]
         public void ABeltRunningPast_IsNotAPort()
         {
-            // A belt beside the hub pointing along, neither in nor away, is not part of the hub: the port
-            // roles come from belt directions, so a passing line is ignored, not robbed.
+            // A belt running alongside the 1x2 balancer (on x=6, beside the second tile at (5,5)) is ignored.
             SimWorld world = Sim.NewWorld(20, 12);
-            Sim.LayRun(world, new Int2(4, 4), Dir.North, 1);   // south in
+            Sim.LayRun(world, new Int2(4, 4), Dir.North, 1);
             Sim.Place(world, BuildKind.Splitter, Hub, Dir.North);
-            Sim.LayRun(world, new Int2(4, 6), Dir.North, 2);   // north out
-            Sim.LayRun(world, new Int2(5, 4), Dir.North, 3);   // the passing line: (5,4)..(5,6)
+            Sim.LayRun(world, new Int2(4, 6), Dir.North, 2);
+            Sim.LayRun(world, new Int2(6, 4), Dir.North, 3);   // passing line: (6,4)..(6,6)
 
             Assert.IsTrue(world.Belts.TrySpawnItem(new Int2(4, 4), Sim.Circle));
-            Assert.IsTrue(world.Belts.TrySpawnItem(new Int2(5, 4), Sim.TopHalfCircle));
+            Assert.IsTrue(world.Belts.TrySpawnItem(new Int2(6, 4), Sim.TopHalfCircle));
             Sim.Tick(world, 150);
 
             Assert.AreEqual(Sim.Circle, Sim.ShapeAt(world, new Int2(4, 7)), "the circle went north");
-            Assert.AreEqual(Sim.TopHalfCircle, Sim.ShapeAt(world, new Int2(5, 6)),
+            Assert.AreEqual(Sim.TopHalfCircle, Sim.ShapeAt(world, new Int2(6, 6)),
                 "and the passing belt kept its own item");
             Assert.AreEqual(2, Sim.ItemCount(world));
         }

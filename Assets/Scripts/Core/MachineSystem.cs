@@ -44,13 +44,11 @@ namespace Facet.Core
             _events = events ?? throw new ArgumentNullException(nameof(events));
 
             _byBehavior = EnumTable.Create<BehaviorKind, IMachineBehavior>();
-            _byBehavior[(int)BehaviorKind.Drill] = new DrillBehavior();
             _byBehavior[(int)BehaviorKind.Cutter] = new CutterBehavior();
             _byBehavior[(int)BehaviorKind.Rotator] = new RotatorBehavior();
             _byBehavior[(int)BehaviorKind.Stacker] = new StackerBehavior();
             _byBehavior[(int)BehaviorKind.Pipe] = new PipeBehavior();
             _byBehavior[(int)BehaviorKind.Splitter] = new SplitterBehavior();
-            _byBehavior[(int)BehaviorKind.Sorter] = new SorterBehavior();
             _byBehavior[(int)BehaviorKind.Turret] = new TurretBehavior();
             _byBehavior[(int)BehaviorKind.Sink] = new SinkBehavior();
 
@@ -93,7 +91,7 @@ namespace Facet.Core
         }
     }
 
-    /// <summary>The drill's cooldown rule: count down first, then report whether it fired. Decrement
+    /// <summary>The cooldown rule: count down first, then report whether it fired. Decrement
     /// before testing, or the tick that reaches zero is spent doing nothing and a one-second interval
     /// takes 31 ticks at 30 Hz instead of 30.</summary>
     internal static class MachineClock

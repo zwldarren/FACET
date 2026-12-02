@@ -78,7 +78,7 @@ namespace Facet.Core
         public int MaxDepth { get; }
 
         /// <summary>The mined minerals themselves, as full shapes, in the order the map lists them.
-        /// Depth 0: what a drill puts on a belt with no operator in the way.</summary>
+        /// Depth 0: what a mining belt puts on the line with no operator in the way.</summary>
         public IReadOnlyList<Shape> Minerals { get; }
 
         public Operators Unlocked { get; }

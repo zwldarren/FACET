@@ -169,15 +169,15 @@ namespace Facet.Game
         {
             [Tooltip("Which building this look belongs to. A building with no entry draws the " +
                 "built-in silhouette for its behaviour.")]
-            public BuildKind Build = BuildKind.Drill;
+            public BuildKind Build = BuildKind.Cutter;
 
             [Tooltip("The look. Unticked = the built-in silhouette and colour for this building.")]
             public VisualStyle Style = new VisualStyle();
         }
 
         [Tooltip("One entry per building you re-skin. A building with no entry draws the built-in " +
-            "silhouette for its behaviour - so the second drill is the first drill's silhouette and the " +
-            "second operator the first one's, without either being listed here.")]
+            "silhouette for its behaviour - so a second operator uses the first operator's silhouette, " +
+            "without either being listed here.")]
         public Entry[] Entries = new Entry[0];
 
         /// <summary>The authored look for a building, or null when nothing is authored; it then falls

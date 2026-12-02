@@ -39,7 +39,7 @@ namespace Facet.Core
 
         /// <summary>How much the budget grows per wave: 1.15 leans on the previous wave rather than
         /// outrunning it, which is what keeps a bounded exam's last waves buildable - a map's economy
-        /// grows linearly in drilling and stacking throughput, and a curve that outran it would end the
+        /// grows linearly in mining and stacking throughput, and a curve that outran it would end the
         /// run at a number no amount of building could answer.</summary>
         public const float Growth = 1.15f;
 

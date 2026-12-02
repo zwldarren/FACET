@@ -24,17 +24,17 @@ namespace Facet.Tests
             MapDefinition rig = Sim.RigMap();
             var map = new MapDefinition("coached", rig.Width, rig.Height, rig.StartShapes,
                 rig.Patches, rig.SpawnPoints, waves, rig.Terrain, rig.CoreCell, Operators.All, rig.Seed, 0,
-                new TutorialScript(new[] { BuildKind.Drill, BuildKind.Belt, BuildKind.Turret }, lines, coached));
+                new TutorialScript(new[] { BuildKind.Belt, BuildKind.Turret }, lines, coached));
             return new SimWorld(map, new SimConfig());
         }
 
-        private static readonly Int2 Vein = new Int2(12, 6);
+        private static readonly Int2 TurretCell = new Int2(10, 10);
 
         [Test]
         public void APopup_PassesOnePressAtATime()
         {
             SimWorld world = World(true,
-                Line(TutorialStep.Acknowledge), Line(TutorialStep.Acknowledge), Line(TutorialStep.PlaceDrill));
+                Line(TutorialStep.Acknowledge), Line(TutorialStep.Acknowledge), Line(TutorialStep.PlaceTurret));
 
             Sim.Tick(world, 30);
             Assert.AreEqual(0, world.Tutorial.StepsCompleted, "an explanation waits for the player, however long");
@@ -57,13 +57,13 @@ namespace Facet.Tests
         [Test]
         public void APressOnALineThatIsNotAPopup_IsNotBanked()
         {
-            SimWorld world = World(true, Line(TutorialStep.PlaceDrill), Line(TutorialStep.Acknowledge));
+            SimWorld world = World(true, Line(TutorialStep.PlaceTurret), Line(TutorialStep.Acknowledge));
 
             world.RequestTutorialNext();
             world.Tick(InputCommand.None);
             Assert.AreEqual(0, world.Tutorial.StepsCompleted, "a press cannot pass a line about a building");
 
-            Sim.Place(world, BuildKind.Drill, Vein, Dir.West);
+            Sim.Place(world, BuildKind.Turret, TurretCell, Dir.West);
             world.Tick(InputCommand.None);
             Assert.AreEqual(1, world.Tutorial.StepsCompleted);
 
@@ -73,25 +73,25 @@ namespace Facet.Tests
         }
 
         [Test]
-        public void PickingUpTheDrill_TicksTheSelectLine()
+        public void PickingUpTheTurret_TicksTheSelectLine()
         {
-            SimWorld world = World(true, Line(TutorialStep.SelectDrill), Line(TutorialStep.PlaceDrill));
+            SimWorld world = World(true, Line(TutorialStep.SelectTurret), Line(TutorialStep.PlaceTurret));
 
             world.Tick(InputCommand.None);
             Assert.AreEqual(0, world.Tutorial.StepsCompleted, "nothing in hand yet");
 
-            world.Tick(Gesture.Aim(new Int2(1, 1), BuildKind.Drill));
-            Assert.AreEqual(1, world.Tutorial.StepsCompleted, "the drill in hand ticks the line");
+            world.Tick(Gesture.Aim(new Int2(1, 1), BuildKind.Turret));
+            Assert.AreEqual(1, world.Tutorial.StepsCompleted, "the turret in hand ticks the line");
         }
 
         [Test]
         public void ASelectLine_DoesNotHoldAPlayerWhoAlreadyBuilt()
         {
-            SimWorld world = World(true, Line(TutorialStep.SelectDrill), Line(TutorialStep.PlaceDrill));
+            SimWorld world = World(true, Line(TutorialStep.SelectTurret), Line(TutorialStep.PlaceTurret));
 
-            Sim.Place(world, BuildKind.Drill, Vein, Dir.West);
+            Sim.Place(world, BuildKind.Turret, TurretCell, Dir.West);
             world.Tick(InputCommand.None);
-            Assert.AreEqual(1, world.Tutorial.StepsCompleted, "a standing drill answers 'pick up the drill'");
+            Assert.AreEqual(1, world.Tutorial.StepsCompleted, "a standing turret answers 'pick up the turret'");
         }
 
         [Test]
@@ -160,7 +160,7 @@ namespace Facet.Tests
         [Test]
         public void ALessonThatIsNotCoached_HidesNothing()
         {
-            SimWorld world = World(false, Line(TutorialStep.PlaceDrill, TutorialHud.Bar));
+            SimWorld world = World(false, Line(TutorialStep.PlaceTurret, TutorialHud.Bar));
 
             Assert.IsFalse(world.Tutorial.Coached);
             Assert.AreEqual(TutorialHud.All, world.Tutorial.Revealed,
@@ -184,9 +184,8 @@ namespace Facet.Tests
             Assert.IsTrue(TutorialScript.NeedsNoBuilding(TutorialStep.Acknowledge));
             Assert.IsTrue(TutorialScript.NeedsNoBuilding(TutorialStep.StartWave));
             Assert.IsTrue(TutorialScript.NeedsNoBuilding(TutorialStep.ClearWave));
-            Assert.IsFalse(TutorialScript.NeedsNoBuilding(TutorialStep.PlaceDrill));
+            Assert.IsFalse(TutorialScript.NeedsNoBuilding(TutorialStep.PlaceTurret));
 
-            Assert.AreEqual(BuildKind.Drill, TutorialScript.RequiredBuilding(TutorialStep.SelectDrill));
             Assert.AreEqual(BuildKind.Belt, TutorialScript.RequiredBuilding(TutorialStep.SelectBelt));
             Assert.AreEqual(BuildKind.Turret, TutorialScript.RequiredBuilding(TutorialStep.SelectTurret));
             Assert.AreEqual(BuildKind.Turret, TutorialScript.RequiredBuilding(TutorialStep.PlaceTurret));
@@ -196,7 +195,7 @@ namespace Facet.Tests
         [Test]
         public void APausedWorld_StillAdvancesAnAcknowledgePopup()
         {
-            SimWorld world = World(true, Line(TutorialStep.Acknowledge), Line(TutorialStep.PlaceDrill));
+            SimWorld world = World(true, Line(TutorialStep.Acknowledge), Line(TutorialStep.PlaceTurret));
             world.Paused = true;
 
             int ticksBefore = world.TickCount;

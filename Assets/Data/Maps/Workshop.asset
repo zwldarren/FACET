@@ -35,17 +35,9 @@ MonoBehaviour:
     Mineral: 1
   - Cell: {x: 14, y: 5}
     Mineral: 1
-  - Cell: {x: 15, y: 5}
-    Mineral: 1
-  - Cell: {x: 16, y: 5}
-    Mineral: 1
   - Cell: {x: 13, y: 6}
     Mineral: 1
   - Cell: {x: 14, y: 6}
-    Mineral: 1
-  - Cell: {x: 15, y: 6}
-    Mineral: 1
-  - Cell: {x: 16, y: 6}
     Mineral: 1
   SpawnPoints:
   - {x: 24, y: 3}
@@ -131,7 +123,7 @@ MonoBehaviour:
   Unlocked: 3
   Seed: 0
   GeneratedWaves: 0
-  TutorialStarting: 0002090a
+  TutorialStarting: 00020506090a
   TutorialPrebuilt: []
   TutorialTasks:
   - Step: 8
@@ -145,20 +137,43 @@ MonoBehaviour:
     Focus: 0d05
     Reveal: 31
     AddsOre: []
+    AddsGround: []
+    Wave: 0
+    Turrets: 0
+    Gesture: 0
   - Step: 8
-    Text: "A Cutter stalls if either exit fills up.\nSend the half you don't need into a SINK to keep the line flowing."
+    Text: "3-tile bridge that jumps over any middle tile.\nInputs enter one end and exit the far end."
     Hint: ""
     Target: {x: -1, y: -1}
     Ghost: []
-    Opens: 0a
+    Opens: 05
     StartsWave: 0
-    Title: "Sink"
+    Title: "Pipe"
     Focus: 0d05
     Reveal: 0
     AddsOre: []
+    AddsGround: []
+    Wave: 0
+    Turrets: 0
+    Gesture: 0
+  - Step: 8
+    Text: "1x2 balancer (Q/E to rotate).\n2 inputs on back, 2 outputs on front - splits, merges, or balances evenly."
+    Hint: ""
+    Target: {x: -1, y: -1}
+    Ghost: []
+    Opens: 06
+    StartsWave: 0
+    Title: "Splitter"
+    Focus: 0d05
+    Reveal: 0
+    AddsOre: []
+    AddsGround: []
+    Wave: 0
+    Turrets: 0
+    Gesture: 0
   - Step: 33
-    Text: "Wave 1 fears TOP halves - wrong shapes deal 25% damage.\nCut circles, feed a turret the TOP half, and sink the BOTTOM half."
-    Hint: "Aim the Cutter right (Q/E). Belt ore into its back, TOP exit into a turret, BOTTOM exit into a Sink."
+    Text: "Wave 1 fears TOP halves - wrong shapes deal 50% damage.\nPlace a Cutter anywhere and feed a TOP half into a Turret."
+    Hint: "Aim a Cutter left or right (Q/E) to cut TOP & BOTTOM halves, then belt the TOP half into any Turret."
     Target: {x: -1, y: -1}
     Ghost: []
     Opens: 09
@@ -167,6 +182,10 @@ MonoBehaviour:
     Focus: 09
     Reveal: 0
     AddsOre: []
+    AddsGround: []
+    Wave: 0
+    Turrets: 0
+    Gesture: 0
   TutorialCoached: 1
   TutorialClockRuns: 1
   Research:
@@ -189,4 +208,4 @@ MonoBehaviour:
       AddsGround: []
       Wave: 0
       Turrets: 0
-  MismatchDamage: 0.25
+  MismatchDamage: 0.5

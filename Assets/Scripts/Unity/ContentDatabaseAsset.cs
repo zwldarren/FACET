@@ -41,14 +41,14 @@ namespace Facet.Game
             public BuildKind Build = BuildKind.Turret;
             [Tooltip("The tile a placement occupies. A Belt row is not needed - belts are their own layer.")]
             public TileKind Tile = TileKind.Turret;
-            [Tooltip("Which behaviour drives it: Drill, Cutter, Rotator, Stacker, Pipe, Splitter, Sorter or " +
+            [Tooltip("Which behaviour drives it: Cutter, Rotator, Stacker, Pipe, Splitter, Sink or " +
                 "Turret. Which operator a machine is also decides whether a map must unlock it.")]
             public BehaviorKind Behavior = BehaviorKind.Turret;
             public int Cost = 20;
             public string Name = "Turret";
             [Tooltip("What it does, without numbers - the HUD appends those from the definition.")]
             public string Description = "";
-            [Tooltip("The machine's cycle time where it has one: a drill's mine interval, a cutter's split, " +
+            [Tooltip("The machine's cycle time where it has one: a cutter's split, " +
                 "a rotator's turn, a stacker's fuse, a pipe's transit.")]
             public float Interval;
             [Tooltip("A Sorter's shipped filter: what leaves by the side it faces, everything else by the " +
@@ -222,8 +222,12 @@ namespace Facet.Game
 
         private MachineDef[] MergeMachines(ContentDatabase shipped)
         {
-            var defs = new MachineDef[shipped.BuildKinds.Length];
-            for (int i = 0; i < defs.Length; i++) defs[i] = shipped.Machine(shipped.BuildKinds[i]);
+            var defs = new MachineDef[shipped.Machines.Count];
+            for (int i = 0; i < shipped.BuildKinds.Length; i++)
+            {
+                BuildKind kind = shipped.BuildKinds[i];
+                defs[(int)kind] = shipped.Machine(kind);
+            }
 
             if (Machines == null) return defs;
             foreach (MachineRow row in Machines)
@@ -232,7 +236,8 @@ namespace Facet.Game
 
                 int slot = SlotFor(new ContentId(row.Id), shipped.MachineSlot(new ContentId(row.Id)),
                     (int)row.Build, "Machines");
-                MachineDef shippedDef = shipped.Machine(shipped.BuildKinds[slot]);
+                var kind = (BuildKind)slot;
+                MachineDef shippedDef = shipped.Machine(kind);
 
                 // 0 on the row means "unset", so a row (or a whole asset) authored before HP existed keeps the shipped value -
                 // the same purely-additive rule this asset follows everywhere.
@@ -245,12 +250,7 @@ namespace Facet.Game
                 // row means it.
                 ShapeFilter diet = row.OverrideDiet ? row.Diet.ToCore() : shippedDef.Diet;
 
-                // The same rule for the filter: an untouched filter is the shipped one, so a row that only
-                // retunes a cost cannot silently stop a sorter routing. Only rebuilt when the shipped slot
-                // really has one - for every other kind the fallback would rebuild the definition it was
-                // handed, so a sorter authored into a non-sorter slot still fails loudly in the table's own
-                // validation, named by its row.
-                MachineDef def = row.ToDef(row.IdOr(shippedDef.Id), shipped.BuildKinds[slot], maxHp, diet);
+                MachineDef def = row.ToDef(row.IdOr(shippedDef.Id), kind, maxHp, diet);
                 if (def.Filter.IsNone && !shippedDef.Filter.IsNone)
                     def = WithFilter(def, shippedDef.Filter);
                 defs[slot] = def;
@@ -285,9 +285,12 @@ namespace Facet.Game
 
         private TurretDef[] MergeTurrets(ContentDatabase shipped)
         {
-            var defs = new TurretDef[shipped.BuildKinds.Length];
-            for (int i = 0; i < defs.Length; i++)
-                if (shipped.IsTurret(shipped.BuildKinds[i])) defs[i] = shipped.Turret(shipped.BuildKinds[i]);
+            var defs = new TurretDef[shipped.Machines.Count];
+            for (int i = 0; i < shipped.BuildKinds.Length; i++)
+            {
+                BuildKind kind = shipped.BuildKinds[i];
+                if (shipped.IsTurret(kind)) defs[(int)kind] = shipped.Turret(kind);
+            }
 
             if (Turrets == null) return defs;
             foreach (TurretRow row in Turrets)
@@ -297,20 +300,21 @@ namespace Facet.Game
                 // A turret row names its machine, since that is where a turret's identity lives.
                 var turretId = new ContentId(row.Id);
                 int slot = SlotFor(turretId, shipped.MachineSlot(turretId), (int)row.Build, "Turrets");
+                var kind = (BuildKind)slot;
 
                 // A row pointing at a machine that is not a turret would otherwise surface as a gun that never
                 // fires, which blames the gun rather than the row.
-                if (!shipped.IsTurret(shipped.BuildKinds[slot]))
+                if (!shipped.IsTurret(kind))
                     throw new ArgumentException(
-                        "turret row \"" + row.Name + "\" points at \"" + shipped.BuildKinds[slot] +
+                        "turret row \"" + row.Name + "\" points at \"" + kind +
                         "\", which has no gun definition", "Turrets");
 
                 // Each number the row leaves at 0 keeps the shipped gun's, the rule MaxHp and the enemy radii
                 // already follow. Without it a row that retunes one stat resets the rest to the defaults above,
                 // and an asset that never named a number would pin it against a later retune of the shipped
                 // table - exactly the silent drift the FromDef/ToDef round-trip test exists to catch.
-                TurretDef shippedTurret = shipped.Turret(shipped.BuildKinds[slot]);
-                defs[slot] = row.ToDef(shipped.BuildKinds[slot],
+                TurretDef shippedTurret = shipped.Turret(kind);
+                defs[slot] = row.ToDef(kind,
                     row.Damage > 0f ? row.Damage : shippedTurret.Damage,
                     row.FireInterval > 0f ? row.FireInterval : shippedTurret.FireInterval,
                     row.Range > 0f ? row.Range : shippedTurret.Range,

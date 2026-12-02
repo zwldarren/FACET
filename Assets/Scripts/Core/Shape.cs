@@ -117,7 +117,7 @@ namespace Facet.Core
         public static Shape Of(Quad nw, Quad ne, Quad se, Quad sw)
             => new Shape(Pack(NW, nw) | Pack(NE, ne) | Pack(SE, se) | Pack(SW, sw));
 
-        /// <summary>The item a vein of this mineral yields: all four quadrants of it. What the drill mines
+        /// <summary>The item a vein of this mineral yields: all four quadrants of it. What belts mine
         /// and what the Core banks - a full shape is one currency whichever mineral it is made of
         /// (<see cref="IsFull"/>), and anything less than complete is destroyed.</summary>
         public static Shape Full(Quad mineral) => Of(mineral, mineral, mineral, mineral);

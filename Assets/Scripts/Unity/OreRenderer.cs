@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Facet.Game
 {
     /// <summary>Draws the ore in the ground, one mesh for all of it: a bed quad plus the mineral's figure at each
-    /// ore tile. This is the player's map of where each resource lives before any drill is placed, so the mark is
+    /// ore tile. This is the player's map of where each resource lives before any belt is laid, so the mark is
     /// built from the same mineral colour every item wears - a disc for a circle vein, a square for a square one.
     /// Recognition is not learned twice.
     ///
@@ -113,7 +113,7 @@ namespace Facet.Game
 
         /// <summary>Does this vein carry on across <paramref name="side"/>? Only the same mineral continues it -
         /// a square patch beside a circle one is two deposits that touch, and drawing them as one bed would
-        /// promise a drill either of them could stand on.</summary>
+        /// promise one unified deposit.</summary>
         private bool Joins(OreSnapshot patch, Dir side)
             => World.Terrain.OreAt(patch.Cell + side.Offset()) == patch.Mineral;
 

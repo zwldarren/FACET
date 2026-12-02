@@ -77,7 +77,7 @@ namespace Facet.Tests
         {
             // Which buildings are gated comes from the content - `MachineDef.Requires` - rather than a list
             // of names here, so a new operator joins the ladder by being an operator. Only the three
-            // operators are gated: a belt, a drill, a pipe, a splitter, a sorter, a wall and the gun are
+            // operators are gated: a belt, a pipe, a splitter, a wall, a sink and the gun are
             // scaffolding, and a map that gates them would have nothing to build with.
             foreach (Operators unlocked in new[] { Operators.None, Operators.Cutter, Operators.Rotator, Operators.All })
             {
@@ -98,19 +98,19 @@ namespace Facet.Tests
                 }
             }
 
-            // A map that unlocks nothing can still be played with: belts, the drill that feeds them, the
-            // sorter that routes and the gun that spends.
+            // A map that unlocks nothing can still be played with: belts that mine and carry, pipes,
+            // splitters and the gun that spends.
             SimWorld bare = new SimWorld(Map(Operators.None), new SimConfig());
             foreach (BuildKind kind in new[]
                      {
                          BuildKind.Belt, BuildKind.Pipe, BuildKind.Splitter,
-                         BuildKind.Sorter, BuildKind.Turret,
+                         BuildKind.Turret,
                      })
                 Assert.IsTrue(bare.IsUnlocked(kind), kind + " is scaffolding and needs no operator");
 
-            // The drill and the wall are retired from the bar: a belt on ore mines, and the wall was never
-            // asked for. Still placeable by the rules, so a map that stands one keeps working.
-            foreach (BuildKind kind in new[] { BuildKind.Drill, BuildKind.Wall })
+            // The wall is retired from the bar: it was never asked for. Still placeable by the rules, so a
+            // map that stands one keeps working.
+            foreach (BuildKind kind in new[] { BuildKind.Wall })
             {
                 Assert.IsFalse(bare.IsUnlocked(kind), kind + " has no key on the bar");
                 Assert.IsFalse(bare.LockedByTutorial(kind), "and its silence is not the lesson's");

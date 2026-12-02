@@ -28,8 +28,7 @@ namespace Facet.Core
         // (TerrainField), and leaving the number dead keeps every authored TileKind value in
         // Assets/Data/ContentDatabase.asset meaning what it meant before.
 
-        /// <summary>Mines the ore under it and pushes a full shape onto the belt it faces.</summary>
-        Drill = 4,
+        // 4 was retired. Left unused so ContentDatabase.asset keeps its TileKind ordinals.
 
         // 5 was Decomposer. Retired and not to be reused: splitting is the cutter's job now, and the
         // cutter cuts whatever it is fed rather than running a recipe chosen by the input.
@@ -47,10 +46,7 @@ namespace Facet.Core
         /// <summary>Eats any shape and fires it at whatever is in range. See <see cref="TurretDef"/>.</summary>
         Turret = 8,
 
-        /// <summary>Routes by shape: the shape its definition filters for leaves by the side it faces,
-        /// everything else by the other wired outlets. Like a splitter it reads its ports off the
-        /// belts around it, so it is the same kind of hub on a different job.</summary>
-        Sorter = 9,
+        // 9 was Sorter. Retired and not to be reused so ContentDatabase.asset keeps its TileKind ordinals.
 
         // 10 was Cutter, from the first pass at this game. Retired and not to be reused, for the same
         // reason as 3: every authored TileKind value in ContentDatabase.asset must keep its meaning.
@@ -91,7 +87,7 @@ namespace Facet.Core
         /// list, and a new machine left out silently never enters the registry. The open end defaults to
         /// "machine" deliberately. If a future tile kind is ever built but carries no MachineState, split
         /// this range <em>here</em>, on purpose - <see cref="ContentFormatTests"/> nails the ordinals.</summary>
-        public static bool IsMachine(this TileKind kind) => kind >= TileKind.Drill;
+        public static bool IsMachine(this TileKind kind) => kind >= TileKind.Pipe;
 
         /// <summary>
         /// True for the tiles a belt can hand an item to: anything solid. The same question as

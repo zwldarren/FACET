@@ -45,6 +45,31 @@ namespace Facet.Core
             }
         }
 
+        /// <summary>True when at least one belt around the Core's perimeter points into the Core.</summary>
+        public static bool HasInboundBelt(TileGrid grid, BeltField belts, Int2 coreOrigin)
+        {
+            int minX = coreOrigin.X - 1;
+            int minY = coreOrigin.Y - 1;
+            int maxX = coreOrigin.X + CoreState.Size;
+            int maxY = coreOrigin.Y + CoreState.Size;
+
+            for (int x = minX; x <= maxX; x++)
+            {
+                if (PointsIntoCore(grid, belts, new Int2(x, minY))) return true;
+                if (PointsIntoCore(grid, belts, new Int2(x, maxY))) return true;
+            }
+            for (int y = coreOrigin.Y; y < coreOrigin.Y + CoreState.Size; y++)
+            {
+                if (PointsIntoCore(grid, belts, new Int2(minX, y))) return true;
+                if (PointsIntoCore(grid, belts, new Int2(maxX, y))) return true;
+            }
+            return false;
+        }
+
+        private static bool PointsIntoCore(TileGrid grid, BeltField belts, Int2 cell)
+            => belts.TryGet(cell, out BeltState belt)
+               && grid.Get(cell + belt.Direction.Offset()) == TileKind.Core;
+
         private void TrySink(Int2 cell)
         {
             if (!_belts.TryGet(cell, out BeltState belt)) return;

@@ -170,7 +170,7 @@ namespace Facet.Core
 
         /// <summary>The outlet rule on its own: a belt on <paramref name="side"/> of a machine pointing
         /// <paramref name="beltDirection"/> carries the machine's product unless it points straight back in.
-        /// One statement, read by the push, the port masks and the drill alike.</summary>
+        /// One statement, read by both the push and the port masks.</summary>
         public static bool IsOutletDirection(Dir beltDirection, Dir side) => beltDirection != side.Opposite();
 
         /// <summary>
@@ -249,12 +249,14 @@ namespace Facet.Core
         /// A machine that consumes or fires what it takes asks the other question - see
         /// <see cref="TryReadyAt"/>.
         /// </summary>
-        public static bool TryTakeInput(BeltField belts, Int2 cell, in MachineDef def, out Shape shape)
+        public static bool TryTakeInput(BeltField belts, Int2 cell, in MachineDef def, out Shape shape,
+            Dir? excludedSide = null)
         {
             shape = Shape.None;
 
             for (int i = 0; i < Ports.Length; i++)
             {
+                if (excludedSide.HasValue && Ports[i] == excludedSide.Value) continue;
                 if (!TryReadyAt(belts, cell, Ports[i], rejectJammed: true, out Int2 neighbour, out BeltState state)) continue;
                 if (!Eats(in def, state.Item)) continue;
 
@@ -325,7 +327,7 @@ namespace Facet.Core
         /// fed on, which is what makes a stub pointing inward read as an input.
         ///
         /// <paramref name="outMask"/>: every side with an outlet belt on it (<see cref="IsOutletDirection"/>:
-        /// anything not pointing back in), when the machine's kind has an output there. A drill's facing <em>is</em> its output (exactly one); a cutter's is the side it
+        /// anything not pointing back in), when the machine's kind has an output there. A cutter's is the side it
         /// faces, on each of the two tiles it stands on (the two pieces of its cut leave by the front of
         /// one tile each); a rotator's is the side it faces; a stacker, splitter and sorter read their
         /// outlets off the belts around them (every side wired that way); a pipe (lands two cells ahead) and
@@ -345,6 +347,41 @@ namespace Facet.Core
             outMask = DirMask.None;
 
             BehaviorKind behavior = content.Machine(machine.Build).Behavior;
+
+            if (behavior == BehaviorKind.Pipe)
+            {
+                // A 3-tile bridge pipe takes input on its entry tile (any side except the jumped middle tile)
+                // and pushes output out the front of its exit tile.
+                bool isEntry = cell == machine.Home;
+                for (int i = 0; i < Ports.Length; i++)
+                {
+                    Dir side = Ports[i];
+                    if (!belts.TryGet(cell + side.Offset(), out BeltState belt)) continue;
+
+                    if (isEntry)
+                    {
+                        if (side != machine.Direction && belt.Direction == side.Opposite())
+                            inMask = inMask.With(side);
+                    }
+                    else if (side == machine.Direction && IsOutletDirection(belt.Direction, side))
+                    {
+                        outMask = outMask.With(side);
+                    }
+                }
+                return;
+            }
+
+            if (behavior == BehaviorKind.Splitter)
+            {
+                // 1x2 across-the-flow balancer: back of each tile is an input, front of each tile is an output.
+                Dir front = machine.Direction;
+                Dir back = front.Opposite();
+                if (belts.TryGet(cell + back.Offset(), out BeltState inBelt) && inBelt.Direction == front)
+                    inMask = inMask.With(back);
+                if (belts.TryGet(cell + front.Offset(), out BeltState outBelt) && IsOutletDirection(outBelt.Direction, front))
+                    outMask = outMask.With(front);
+                return;
+            }
 
             for (int i = 0; i < Ports.Length; i++)
             {
@@ -366,17 +403,15 @@ namespace Facet.Core
         {
             switch (behavior)
             {
-                case BehaviorKind.Drill:
                 case BehaviorKind.Rotator: return facing == side;
 
                 // Both pieces leave at once, each out of the front of its own tile: the blade tile the belt
                 // fed, and - a lane over - the second tile. So on either tile it is the facing side that is
                 // an outlet; the rest are inputs. See MachineFootprint for why the cutter is two tiles.
-                case BehaviorKind.Cutter: return facing == side;
+                case BehaviorKind.Cutter:
+                case BehaviorKind.Splitter: return facing == side;
 
-                case BehaviorKind.Stacker:
-                case BehaviorKind.Splitter:
-                case BehaviorKind.Sorter: return true;
+                case BehaviorKind.Stacker: return true;
 
                 case BehaviorKind.None:
                 case BehaviorKind.Pipe:

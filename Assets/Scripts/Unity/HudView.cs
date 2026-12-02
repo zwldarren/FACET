@@ -381,6 +381,8 @@ namespace Facet.Game
             PointerOverHud = ComputePointerOver();
 
             UpdateTasks();
+            NoticeOutOfReach();
+            UpdateCountdown();
             UpdateToast();
             UpdateBanner();
             UpdateStockpile();
@@ -402,6 +404,7 @@ namespace Facet.Game
             _icons = null;
             _buildIcons?.Dispose();
             _buildIcons = null;
+            _info?.Demo?.Dispose();
             HudUi.ReleaseShared();
         }
 
@@ -477,6 +480,7 @@ namespace Facet.Game
             _info = BuildInfo();
             _banner = BuildBanner();
             _toast = BuildToast();
+            _countdown = BuildCountdown();
             _tooltip = BuildTooltip();
         }
 
@@ -1065,6 +1069,10 @@ namespace Facet.Game
 
             panel.InspectRight = BindLabel(panel.InspectRoot, "right", HudType.Micro, FontStyle.Normal,
                 TextAnchor.MiddleRight);
+
+            // REMOVE: the right click, as a button - a touchpad has no easy right click, and Delete does the same.
+            panel.InspectRightSize = panel.InspectRight.Rect.sizeDelta;
+            panel.Remove = BuildRemoveButton(panel.InspectRoot);
 
             HudUi.AdoptBox(HudUi.Child(panel.InspectRoot, "rule"), HudInk.Rule(_palette));
 
@@ -1667,6 +1675,67 @@ namespace Facet.Game
         /// <summary>First R press during active play arms restart so a slip near E/W/D never wipes the map.</summary>
         public void NoticeRestartArmed() => Notice("PRESS R AGAIN TO RESTART THIS RUN", 3f);
 
+        private HudText _countdown;
+        private SimWorld _builtWorld;
+        private int _builtSeenTick = -1;
+
+        /// <summary>The next wave's countdown, big and at the top centre of the screen so the pressure stays
+        /// visible without reading the status card.</summary>
+        private HudText BuildCountdown()
+        {
+            var node = new GameObject("countdown", typeof(RectTransform), typeof(TMPro.TextMeshProUGUI))
+                .GetComponent<RectTransform>();
+            node.SetParent(_canvasRoot, false);
+            HudText text = HudUi.AdoptText(node, FontSize(22f), FontStyle.Bold, TextAnchor.MiddleCenter, false, true);
+            node.gameObject.SetActive(false);
+            return text;
+        }
+
+        private void UpdateCountdown()
+        {
+            if (_countdown == null) return;
+
+            WaveDirector waves = _world.Waves;
+            bool statusShown = (_world.Tutorial.Revealed & TutorialHud.Status) != 0;
+            bool show = statusShown && _world.Status == GameStatus.Playing &&
+                        waves.Phase == WavePhase.Intermission &&
+                        waves.NextWave > 0 && !waves.HoldCountdown;
+            if (_countdown.Rect.gameObject.activeSelf != show) _countdown.Rect.gameObject.SetActive(show);
+            if (!show) return;
+
+            int seconds = Mathf.CeilToInt(waves.IntermissionRemaining);
+            bool soon = seconds <= 5;
+            Color ink = soon ? _palette.HudWarn : _palette.HudText;
+            if (soon)
+            {
+                float pulse = 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 6f));
+                ink = new Color(ink.r, ink.g, ink.b, pulse);
+            }
+
+            _countdown.Set("WAVE " + waves.NextWave + " IN " + seconds, ink);
+            HudUi.TopCentre(_countdown.Rect, HudLayout.Margin * _scale, 300f * _scale, 34f * _scale);
+        }
+
+        /// <summary>Warn when a placed turret's range cannot reach any tile of the enemies' road.</summary>
+        private void NoticeOutOfReach()
+        {
+            if (!ReferenceEquals(_builtWorld, _world) || _world.TickCount < _builtSeenTick)
+            {
+                _builtWorld = _world;
+                _builtSeenTick = -1;
+            }
+
+            if (_world.Events.TryLastWithin(SimEventKind.Built, _world.TickCount - 2, out SimEvent built) &&
+                built.Tick != _builtSeenTick)
+            {
+                _builtSeenTick = built.Tick;
+                if (_world.Machines.TryGetSnapshot(built.Cell, out MachineSnapshot placed) &&
+                    placed.Behavior == BehaviorKind.Turret &&
+                    !_world.TurretReachesEnemies(built.Cell, placed.Build))
+                    Notice("OUT OF REACH - this turret's range does not touch the enemies' road", NoticeSeconds * 1.5f);
+            }
+        }
+
         /// <summary>Is a notice still inside its window?</summary>
         private bool NoticeLive => _noticeText != null && Time.unscaledTime - _noticeFrom < _noticeFor;
 
@@ -1699,11 +1768,12 @@ namespace Facet.Game
                            " - " + def.Name + " costs " + Mathf.RoundToInt(refusal.Amount) + ", you have " +
                            _world.Economy.Shapes;
                 case RejectionReason.Occupied:
+                    // The Core is the one building a player tries to drag out of: it only ever takes shapes in.
+                    if (_world.TileGrid.Get(refusal.Cell) == TileKind.Core)
+                        return "THE CORE ONLY TAKES SHAPES IN - start the belt on ORE and end it at the Core";
                     return "BLOCKED - something already stands on " + refusal.Cell;
                 case RejectionReason.BadGround:
-                    return def.Tile == TileKind.Drill
-                        ? "NO ORE - a drill mines only the patch it stands on"
-                        : "ON ORE - only a belt may cross a patch, and it mines it";
+                    return "ON ORE - only a belt may cross a patch, and it mines it";
                 case RejectionReason.Doorway:
                     return "A DOORWAY - waves walk in at " + refusal.Cell +
                            ", and nothing solid may stand there";
@@ -1839,6 +1909,8 @@ namespace Facet.Game
             int jams = _world.Belts.JamCount;
             int blocked = _world.Belts.BlockedCount;
             _world.Machines.CountStalled(out int stalled);
+            bool noIncome = _world.Status == GameStatus.Playing
+                && !CoreSinkSystem.HasInboundBelt(_world.TileGrid, _world.Belts, _world.Core.Cell);
             bool hurting = _world.Core.HealthFraction <= 0.4f;
             ThreatRadar.Summary outOfView = ReadOutOfView();
             bool coreHit = ThreatRadar.CoreIsBeingHit(_world, _palette.Radar.DangerTicks);
@@ -1853,9 +1925,9 @@ namespace Facet.Game
             _status.News.Set(WaveNews(), _palette.HudText);
             UpdateComposition();
 
-            string production = ProductionLine(jams, blocked, stalled, starved, total);
+            string production = ProductionLine(jams, blocked, stalled, starved, total, noIncome);
             bool productionNews = production != null;
-            Color productionColour = productionNews ? ProductionColour(jams, blocked, stalled, starved) : _palette.HudText;
+            Color productionColour = productionNews ? ProductionColour(jams, blocked, stalled, starved, noIncome) : _palette.HudText;
 
             // A quiet production line is the briefing's to use: say under the chips why this wave's figure is
             // two colours. A stopped line still wins the slot.
@@ -1891,7 +1963,7 @@ namespace Facet.Game
         /// an item with nowhere to go at all. A stalled machine is the third: it has eaten its item and has no outlet
         /// for it. A <em>full</em> outlet is not that - a line loaded behind a full consumer is doing its job.
         /// </summary>
-        private string ProductionLine(int jams, int blocked, int stalled, bool starved, int total)
+        private string ProductionLine(int jams, int blocked, int stalled, bool starved, int total, bool noIncome)
         {
             if (jams > 0 && blocked > 0)
                 return jams + " jammed, " + blocked + " blocked   ·   right-click to clear";
@@ -1917,11 +1989,18 @@ namespace Facet.Game
                     (waves.Phase == WavePhase.Intermission && waves.CurrentWave > 0)))
                 return "no turrets standing - the wave walks in unopposed";
 
+            if (noIncome)
+                return "no income - belt ORE into CORE to earn shapes";
+
             return null;
         }
 
-        private Color ProductionColour(int jams, int blocked, int stalled, bool starved)
-            => jams > 0 || blocked > 0 || stalled > 0 || starved ? _palette.HudWarn : _palette.HudText;
+        private Color ProductionColour(int jams, int blocked, int stalled, bool starved, bool noIncome)
+        {
+            if (jams > 0 || blocked > 0 || stalled > 0 || starved) return _palette.HudWarn;
+            if (noIncome) return _palette.BeltBlocked;
+            return _palette.HudText;
+        }
 
         /// <summary>What is out of view, said in the register the arrows cannot. Both are drawn from the same
         /// <see cref="ThreatRadar.Summary"/>, so a card claiming the map is quiet while an arrow is live is not possible.</summary>
@@ -2303,6 +2382,16 @@ namespace Facet.Game
         {
             Keyboard keyboard = Keyboard.current;
             if (keyboard != null && keyboard.hKey.wasPressedThisFrame) SetHelpOpen(!_helpOpen);
+
+            if (keyboard != null && _world.Status == GameStatus.Lost && !_world.Tutorial.Coached &&
+                _world.CanRetryWave &&
+                (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame))
+                _world.RequestRetryWave();
+
+            // Delete or Backspace removes the building the card is reading: the right click without a right button.
+            if (keyboard != null && _world.SelectedKind == null &&
+                (keyboard.deleteKey.wasPressedThisFrame || keyboard.backspaceKey.wasPressedThisFrame))
+                RemoveInspected();
 
             int gear = _clock != null ? _clock.Gear : 1;
             bool behind = _clock != null && _clock.FallingBehind && !_world.Paused;
@@ -2746,6 +2835,50 @@ namespace Facet.Game
                 _world.PlacementDirection);
         }
 
+        private HudButton BuildRemoveButton(RectTransform parent)
+        {
+            var root = new GameObject("remove", typeof(RectTransform)).GetComponent<RectTransform>();
+            root.SetParent(parent, false);
+            foreach (string part in new[] { "remove.back", "remove.label", "remove.frame" })
+            {
+                var node = new GameObject(part, typeof(RectTransform)).GetComponent<RectTransform>();
+                node.SetParent(root, false);
+                node.anchorMin = Vector2.zero;
+                node.anchorMax = Vector2.one;
+                node.offsetMin = Vector2.zero;
+                node.offsetMax = Vector2.zero;
+                if (part == "remove.label") node.gameObject.AddComponent<TMPro.TextMeshProUGUI>();
+                else node.gameObject.AddComponent<Image>();
+            }
+
+            HudUi.TopRight(root, 10f * _scale, 5f * _scale, 60f * _scale, 18f * _scale);
+            HudButton button = HudUi.AdoptButton(root, "REMOVE", FontSize(HudType.Micro), _palette.HudWarn,
+                RemoveInspected);
+            button.Fill.Set(HudInk.Raised(_palette));
+            button.Border.Set(_palette.HudWarn);
+            root.gameObject.SetActive(false);
+            return button;
+        }
+
+        /// <summary>Delete the building the card is reading, the way a right click on it would - a jam is cleared
+        /// rather than its belt deleted, and anything removed is refunded.</summary>
+        private void RemoveInspected()
+        {
+            if (_world == null) return;
+            if (_world.TryRemoveBuilding(_world.InspectedCell)) _inspectDirty = true;
+        }
+
+        /// <summary>The REMOVE button stands in the header for a building, and nothing else; the header's right-hand
+        /// words make room for it.</summary>
+        private void ShowRemove(bool show)
+        {
+            if (_info.Remove == null) return;
+            _info.Remove.gameObject.SetActive(show);
+            _info.InspectRight.Rect.sizeDelta = show
+                ? _info.InspectRightSize - new Vector2(70f * _scale, 0f)
+                : _info.InspectRightSize;
+        }
+
         /// <summary>The card with nothing selected: the building's <em>state</em> - its ports, what it is doing this
         /// second, whether it is starved or jammed - from the same state the tick runs on. The blurb and the cost are
         /// the catalogue's business and left out. Nothing pinned is not an empty card: it says what the state is for
@@ -2766,9 +2899,9 @@ namespace Facet.Game
 
             // A sorter's card grows: its filter is read from the machine's snapshot - not the definition row -
             // because a re-routed sorter is the machine that is routing.
-            bool picker = machineHere && machine.Behavior == BehaviorKind.Sorter;
-            SetPickerUp(picker);
-            if (picker) RefreshFilterPicker(cell, machine);
+            SetPickerUp(false);
+
+            ShowRemove(machineHere || _world.Belts.Has(cell));
 
             if (machineHere)
             {
@@ -2828,15 +2961,15 @@ namespace Facet.Game
             TileKind tileKind = _world.TileGrid.Get(cell);
             if (tileKind == TileKind.Core)
             {
-                InspectHeader("Core", _palette.Core, "the bank");
+                InspectHeader("Core", _palette.Core, "bank & target");
 
                 bool hurting = _world.Core.HealthFraction < 0.4f;
                 InspectLine("holding " + Mathf.CeilToInt(_world.Core.Hp) + " / " +
                     Mathf.CeilToInt(_world.Core.MaxHp) + " health",
                     hurting ? _palette.HudWarn : HudInk.Good(_palette));
-                InspectLine("only a complete shape banks - anything less is lost",
+                InspectLine("shapes entering here become currency (+1 each) · full shapes only",
                     HudInk.Muted(_palette));
-                InspectLine("losing it loses the run", HudInk.Muted(_palette));
+                InspectLine("inputs only - drag belts FROM ore INTO the Core", HudInk.Muted(_palette));
                 FinishInspect();
                 return;
             }
@@ -3495,7 +3628,8 @@ namespace Facet.Game
                     }
                     // The run's own number, cleared against the map's: a loss is a run that stopped short.
                     text = "CORE DESTROYED\nyou held " + _world.Waves.Cleared + " of " +
-                           _world.Waves.TotalWaves + " waves\n" + StatsLine() + "\nR to restart";
+                           _world.Waves.TotalWaves + " waves\n" + StatsLine() +
+                           (_world.CanRetryWave ? "\nEnter to retry wave (keep layout) · R to restart" : "\nR to restart");
                     colour = _palette.HudWarn;
                     show = true;
                     break;
@@ -3912,6 +4046,8 @@ namespace Facet.Game
             public HudButton Inspect;
 
             public RectTransform InspectRoot;
+            public HudButton Remove;
+            public Vector2 InspectRightSize;
             public HudText InspectTitle;
             public HudText InspectRight;
             public HudText[] Rows;

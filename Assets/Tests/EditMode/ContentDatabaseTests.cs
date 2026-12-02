@@ -30,30 +30,7 @@ namespace Facet.Tests
                 Assert.IsNotNull(def, "no definition for " + kind);
                 Assert.AreEqual(kind, def.Build);
                 Assert.IsFalse(string.IsNullOrEmpty(def.Name), kind + " has no name to print");
-
-                // A sorter's whole job is the filter, so a row naming the behaviour without one would
-                // route nothing anywhere - a data error worth catching here rather than in a player's line.
-                if (def.Behavior == BehaviorKind.Sorter)
-                    Assert.IsFalse(def.Filter.IsNone, kind + " is a sorter with no filter at all");
             }
-        }
-
-        [Test]
-        public void TheShippedSorter_SendsAnythingWithACircleInIt_TheWayItFaces()
-        {
-            // The shipped filter is one mineral predicate - "anything with a circle in it" - which is what a
-            // routing piece wants: face one way and every circle-bearing item goes there while the rest
-            // carries on down the line. One rule covers fifty mixed items, which is why the filter is a
-            // mineral predicate rather than a list of exact shapes. It is deliberately not the currency rule:
-            // money is a <em>complete</em> shape, and completeness is not one of the filter's modes.
-            MachineDef sorter = Content.Machine(BuildKind.Sorter);
-
-            Assert.AreEqual(BehaviorKind.Sorter, sorter.Behavior);
-            Assert.AreEqual(TileKind.Sorter, sorter.Tile);
-            Assert.AreEqual(FilterMode.Mineral, sorter.Filter.Mode);
-            Assert.AreEqual(Quad.Circle, sorter.Filter.Mineral);
-            Assert.IsTrue(sorter.Filter.Matches(Sim.TopHalfCircle), "a half-circle bears a circle");
-            Assert.IsFalse(sorter.Filter.Matches(Sim.Square), "a square does not");
         }
 
         [Test]
@@ -104,7 +81,7 @@ namespace Facet.Tests
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => Content.Machine((BuildKind)200));
             Assert.Throws<ArgumentOutOfRangeException>(() => Content.Enemy((EnemyKind)200));
-            Assert.Throws<ArgumentOutOfRangeException>(() => Content.Turret(BuildKind.Drill));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Content.Turret(BuildKind.Cutter));
             Assert.Throws<ArgumentOutOfRangeException>(() => Content.Machine(new ContentId("no-such-machine")));
             Assert.Throws<ArgumentOutOfRangeException>(() => Content.Enemy(new ContentId("no-such-enemy")));
         }
@@ -165,20 +142,17 @@ namespace Facet.Tests
             // Pinned so a refactor cannot quietly retune the prototype: these are the exact values the
             // tests' timing (30 ticks per item, 1.5 s per cut, 0.75 s per turn, 1.5 s per union) was derived
             // from, read straight from the table.
-            Assert.AreEqual(1f, Content.Machine(BuildKind.Drill).Interval, Sim.Tol);
             Assert.AreEqual(1.5f, Content.Machine(BuildKind.Cutter).Interval, Sim.Tol);
             Assert.AreEqual(0.75f, Content.Machine(BuildKind.Rotator).Interval, Sim.Tol);
             Assert.AreEqual(1.5f, Content.Machine(BuildKind.Stacker).Interval, Sim.Tol);
             Assert.AreEqual(0.25f, Content.Machine(BuildKind.Pipe).Interval, Sim.Tol);
 
             Assert.AreEqual(1, Content.Machine(BuildKind.Belt).Cost);
-            Assert.AreEqual(10, Content.Machine(BuildKind.Drill).Cost);
             Assert.AreEqual(15, Content.Machine(BuildKind.Cutter).Cost);
             Assert.AreEqual(10, Content.Machine(BuildKind.Rotator).Cost);
             Assert.AreEqual(25, Content.Machine(BuildKind.Stacker).Cost);
             Assert.AreEqual(6, Content.Machine(BuildKind.Pipe).Cost);
             Assert.AreEqual(10, Content.Machine(BuildKind.Splitter).Cost);
-            Assert.AreEqual(12, Content.Machine(BuildKind.Sorter).Cost);
             Assert.AreEqual(2, Content.Machine(BuildKind.Wall).Cost);
             Assert.AreEqual(20, Content.Machine(BuildKind.Turret).Cost);
 
@@ -247,8 +221,8 @@ namespace Facet.Tests
             Assert.AreEqual(9f, custom.Turret(BuildKind.Turret).Damage, Sim.Tol);
             Assert.AreEqual(40f, custom.Enemy(EnemyKind.Runner).Hp, Sim.Tol);
 
-            Assert.Throws<ArgumentOutOfRangeException>(() => custom.Machine(BuildKind.Drill),
-                "a table that defines only a turret has no drill to report");
+            Assert.Throws<ArgumentOutOfRangeException>(() => custom.Machine(BuildKind.Cutter),
+                "a table that defines only a turret has no cutter to report");
             Assert.Throws<ArgumentOutOfRangeException>(() => custom.Enemy(EnemyKind.Tank),
                 "nor a Tank archetype");
 
@@ -268,12 +242,6 @@ namespace Facet.Tests
 
             var thrown = Assert.Throws<ArgumentException>(() => BuildTable(machine: gunless));
             StringAssert.Contains("Gunless", thrown.Message, "the row is named, not just the rule");
-
-            var blind = new MachineDef(new ContentId("blind"), BuildKind.Sorter, TileKind.Sorter,
-                BehaviorKind.Sorter, cost: 12, name: "Blind", description: "", interval: 0f);
-
-            Assert.Throws<ArgumentException>(() => BuildTable(machine: blind),
-                "a sorter filtering for nothing cannot be constructed");
         }
 
         [Test]
@@ -343,8 +311,10 @@ namespace Facet.Tests
 
             var machines = new MachineDef[shipped.BuildKinds.Length];
             for (int i = 0; i < shipped.BuildKinds.Length; i++)
-                machines[i] = shipped.Machine(shipped.BuildKinds[i]);
-            machines[(int)machine.Build] = machine;
+            {
+                BuildKind kind = shipped.BuildKinds[i];
+                machines[i] = machine.Build == kind ? machine : shipped.Machine(kind);
+            }
 
             var turrets = new TurretDef[shipped.BuildKinds.Length];
             for (int i = 0; i < shipped.BuildKinds.Length; i++)

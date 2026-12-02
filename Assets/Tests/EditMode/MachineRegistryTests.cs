@@ -7,7 +7,7 @@ namespace Facet.Tests
     /// The machine field's jobs: an explicit occupancy registry the tick walks instead of the whole grid, the
     /// two-tile footprint a machine is placed and counted by, and the port masks it computes once so the view
     /// and the simulation read the same rule. The mask tests pin the cases where "ports are the belts around
-    /// it" is not the whole rule - a drill's facing is its only outlet, a cutter's is the front of each of its
+    /// it" is not the whole rule - a rotator's facing is its only outlet, a cutter's is the front of each of its
     /// two tiles, and a turret only ever eats.
     /// </summary>
     public class MachineRegistryTests
@@ -142,20 +142,19 @@ namespace Facet.Tests
         }
 
         [Test]
-        public void Drill_ReportsOnlyItsFacingAsAnOutlet()
+        public void Rotator_ReportsOnlyItsFacingAsAnOutlet()
         {
             SimWorld world = Sim.NewWorld(20, 12);
-            world.Terrain.SetOre(new Int2(2, 2), Quad.Circle);
-            Sim.Place(world, BuildKind.Drill, new Int2(2, 2), Dir.East);
+            Sim.Place(world, BuildKind.Rotator, new Int2(2, 2), Dir.East);
             Sim.LayRun(world, new Int2(3, 2), Dir.East, 1);
             Sim.LayRun(world, new Int2(2, 3), Dir.North, 1);             // a belt running away north
 
-            Assert.IsTrue(world.Machines.TryGetSnapshot(new Int2(2, 2), out MachineSnapshot drill));
+            Assert.IsTrue(world.Machines.TryGetSnapshot(new Int2(2, 2), out MachineSnapshot rotator));
 
-            Assert.IsTrue(drill.OutMask.Has(Dir.East));
-            Assert.IsFalse(drill.OutMask.Has(Dir.North),
-                "a drill's facing IS its output; another belt pointing away is not wired to it");
-            Assert.IsTrue(drill.InMask.IsEmpty, "nothing points into a drill");
+            Assert.IsTrue(rotator.OutMask.Has(Dir.East));
+            Assert.IsFalse(rotator.OutMask.Has(Dir.North),
+                "a rotator's facing IS its output; another belt pointing away is not wired to it");
+            Assert.IsTrue(rotator.InMask.IsEmpty, "nothing points into this rotator");
         }
 
         [Test]

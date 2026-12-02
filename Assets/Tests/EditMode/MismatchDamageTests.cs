@@ -47,7 +47,7 @@ namespace Facet.Tests
             Assert.AreEqual(4f, HitWith(0.25f, Top), 1e-4f, "and a matched round is untouched");
         }
 
-        [TestCase("Assets/Data/Maps/Workshop.asset", 0.25f)]
+        [TestCase("Assets/Data/Maps/Workshop.asset", 0.5f)]
         [TestCase("Assets/Data/Maps/MainMap.asset", 0.25f)]
         [TestCase("Assets/Data/Maps/Tutorial.asset", 0.5f)]
         public void TheShippedMaps_SayTheirShare(string path, float share)

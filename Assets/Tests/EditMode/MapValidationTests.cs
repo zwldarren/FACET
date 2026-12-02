@@ -46,8 +46,8 @@ namespace Facet.Tests
         [Test]
         public void Validate_OreNoBeltCanReach_IsCutOff()
         {
-            // A vein walled in behind a closed ridge: the drill that would mine it can never be fed, and a
-            // player would only find that out after buying the drill.
+            // A vein walled in behind a closed ridge: the belt that would mine it can never be fed out, and a
+            // player would only find that out after laying the line.
             var ore = new Int2(2, 2);
             MapDefinition map = Map(16, 12,
                 doors: new[] { new Int2(0, 10) },

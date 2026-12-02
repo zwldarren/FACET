@@ -30,8 +30,8 @@ namespace Facet.Tests
         private static readonly Shape Demand = Sim.LeftHalfSquare;
 
         /// <summary>
-        /// Lays the second chain up the middle of the test map: a drill on a square vein at (3,9) mining
-        /// east, three belt cells into a cutter at (7,9) flowing north, one belt north out of it, and the
+        /// Lays the second chain up the middle of the test map: a belt on a square vein at (3,9) mining
+        /// east across four belt cells into a cutter at (7,9) flowing north, one belt north out of it, and the
         /// turret at (7,11) - so the chain's product is the left half-square and nothing else. (The right half
         /// leaves by the front of the lane tile one over, which this layout deliberately does not wire: half
         /// the product is not the round the briefing asked for, which is the whole point of aiming the cut.)
@@ -41,8 +41,7 @@ namespace Facet.Tests
             SimWorld world = Sim.NewEnduringWorld(20, 12);
             world.Terrain.SetOre(new Int2(3, 9), Quad.Square);
 
-            Sim.Place(world, BuildKind.Drill, new Int2(3, 9), Dir.East);
-            Sim.LayRun(world, new Int2(4, 9), Dir.East, 3);       // (4,9) .. (6,9) into the cutter
+            Sim.LayRun(world, new Int2(3, 9), Dir.East, 4);       // (3,9) .. (6,9) mining and feeding the cutter
             Sim.Place(world, BuildKind.Cutter, Cutter, Dir.North);
             Sim.LayRun(world, new Int2(7, 10), Dir.North, 1);     // out of the cutter, up into the gun
             Sim.Place(world, BuildKind.Turret, Turret, Dir.West);
@@ -157,37 +156,6 @@ namespace Facet.Tests
                 "the same machine takes the second mineral, with no table consulted");
 
             Assert.AreEqual(0, world.Belts.JamCount, "neither mineral is the wrong shape for a cutter");
-        }
-
-        [Test]
-        public void ASorter_SeparatesTheTwoMinerals_OnOneLine()
-        {
-            // The chain and the router together: one input line carrying both minerals, the items matching
-            // the filter leaving by the side the sorter faces, the rest carrying on down the line. The
-            // shipped filter is "anything with a circle in it" - a mineral predicate, not the currency rule,
-            // which is completeness and cannot be named here - so a square-bearing item takes the other outlet.
-            SimWorld world = Sim.NewEnduringWorld(20, 12);
-            var hub = new Int2(4, 5);
-
-            Sim.LayRun(world, new Int2(4, 4), Dir.North, 1);        // into the hub from the south
-            Sim.Place(world, BuildKind.Sorter, hub, Dir.East);      // circles leave east
-            Sim.LayRun(world, new Int2(5, 5), Dir.East, 2);         // (5,5) (6,5): the filtered way
-            Sim.LayRun(world, new Int2(4, 6), Dir.North, 2);        // (4,6) (4,7): everything else
-
-            Assert.AreEqual(ShapeFilter.Has(Quad.Circle), world.Content.Machine(BuildKind.Sorter).Filter,
-                "the shipped sorter routes by the circle mineral");
-
-            Assert.IsTrue(world.Belts.TrySpawnItem(new Int2(4, 4), Sim.Square));
-            Sim.Tick(world, 120);
-            Assert.AreEqual(Sim.Square, Sim.ShapeAt(world, new Int2(4, 7)),
-                "a square carries no circle, so it took the other outlet");
-
-            Assert.IsTrue(world.Belts.TrySpawnItem(new Int2(4, 4), Sim.Circle));
-            Sim.Tick(world, 120);
-            Assert.AreEqual(Sim.Circle, Sim.ShapeAt(world, new Int2(6, 5)),
-                "and the circle - which the filter matches - left by the side it faces");
-
-            Assert.AreEqual(2, Sim.ItemCount(world), "two in, two out, none eaten");
         }
 
         [Test]

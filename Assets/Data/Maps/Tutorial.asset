@@ -337,17 +337,14 @@ MonoBehaviour:
     - Cell: {x: 3, y: 3}
       Mineral: 1
     AddsGround:
-    - Cell: {x: 0, y: 1}
+    - Cell: {x: 0, y: 0}
+      Size: {x: 10, y: 14}
+      Kind: 2
+    - Cell: {x: 1, y: 1}
       Size: {x: 10, y: 12}
       Kind: 0
-    - Cell: {x: 0, y: 5}
-      Size: {x: 10, y: 1}
-      Kind: 3
-    - Cell: {x: 0, y: 9}
-      Size: {x: 10, y: 1}
-      Kind: 3
-    - Cell: {x: 10, y: 6}
-      Size: {x: 1, y: 3}
+    - Cell: {x: 0, y: 7}
+      Size: {x: 1, y: 1}
       Kind: 0
     Wave: 2
     Turrets: 0

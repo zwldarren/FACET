@@ -18,7 +18,7 @@ namespace Facet.Game
     /// override of the <em>build kind</em> it was handed - which is what lets a second gun or a second
     /// operator exist without a line here.
     ///
-    /// Each behaviour's readout: drill - a hollow frame so the patch mark underneath is the identity;
+    /// Each behaviour's readout:
     /// operator (cutter, rotator, stacker) - the chambered body, a stub per wired port and the piece in the
     /// chamber as its badge; pipe - the tube across the jumped tile and the item riding it; splitter - the
     /// hub with a stub per live port read off the belts; sorter - a triangle whose apex points out the exit
@@ -41,19 +41,10 @@ namespace Facet.Game
         /// <summary>Scratch barrel points, reused so a per-machine-per-frame array is not allocated.</summary>
         private readonly Vector2[] _barrel = new Vector2[4];
 
-        /// <summary>Scratch for the drill's four frame bars, written and read in the same call - the one
-        /// layout the visible frame and its shadow share.</summary>
-        private readonly Rect[] _frameBars = new Rect[4];
-
         /// <summary>The shipped silhouettes, cached; a procedural override supplies its own points.</summary>
         private Vector2[] _operatorBody;
         private Vector2[] _turretBody;
         private Vector2[] _splitterHub;
-
-        /// <summary>The sorter's triangle at its default facing, plus the scratch it is rotated into
-        /// each frame, so the facing allocates nothing.</summary>
-        private Vector2[] _sorterBody;
-        private Vector2[] _sorterRotated;
 
         /// <summary>The wall's inset block, cached like the other silhouettes.</summary>
         private Vector2[] _wallBody;
@@ -70,7 +61,6 @@ namespace Facet.Game
         private ShapeIconSet _carriedIcons;
         private ShapeIconSet _roundIcons;
         private ShapeIconSet _pipeIcons;
-        private ShapeIconSet _sorterIcons;
 
         protected override Palette.Layer Layer => Colors.MachineLayer;
 
@@ -139,11 +129,6 @@ namespace Facet.Game
             _splitterHub = ProcMesh.Rounded(
                 ProcMesh.RegularPolygon(4, look.SplitterHubHalfSize * 1.4143f, 45f), corner);
 
-            // The sorter's triangle: first vertex at angle 0 points east, rotated to the machine's direction.
-            // A little less rounding than the blocks get: the apex is the machine's facing readout, and a
-            // point that has been taken right off stops pointing.
-            _sorterBody = ProcMesh.Rounded(ProcMesh.RegularPolygon(3, look.SorterRadius), corner * 0.75f);
-
             // The wall's block: a square inset from the cell edge, so neighbours still show the grid line.
             _wallBody = ProcMesh.Rounded(
                 ProcMesh.RegularPolygon(4, (0.5f - look.WallInset) * 1.4143f, 45f), corner);
@@ -169,7 +154,6 @@ namespace Facet.Game
             _carriedIcons = Colors.ShapeIcons(look.OperatorIconRadius, Colors.OutlinePixels);
             _roundIcons = Colors.ShapeIcons(Colors.DemandFigureRadius, Colors.OutlinePixels);
             _pipeIcons = Colors.ShapeIcons(look.PipeItemRadius, Colors.OutlinePixels);
-            _sorterIcons = Colors.ShapeIcons(look.SorterIconRadius, Colors.OutlinePixels);
         }
 
         /// <summary>Everything this view draws moves or changes state every tick, so it rebuilds
@@ -197,13 +181,11 @@ namespace Facet.Game
                 GeometryMark mark = MarkGeometry();
                 switch (_machines[i].Behavior)
                 {
-                    case BehaviorKind.Drill: AppendDrill(_machines[i]); break;
                     case BehaviorKind.Cutter: AppendCutter(_machines[i], outlineWidth); break;
                     case BehaviorKind.Rotator:
                     case BehaviorKind.Stacker: AppendOperator(_machines[i], outlineWidth); break;
                     case BehaviorKind.Pipe: AppendPipe(_machines[i], outlineWidth); break;
                     case BehaviorKind.Splitter: AppendSplitter(_machines[i], outlineWidth); break;
-                    case BehaviorKind.Sorter: AppendSorter(_machines[i], outlineWidth); break;
                     case BehaviorKind.Turret: AppendTurret(_machines[i], outlineWidth); break;
                     case BehaviorKind.Sink: AppendSink(_machines[i], outlineWidth); break;
                     case BehaviorKind.None: AppendWall(_machines[i], outlineWidth); break;
@@ -262,37 +244,6 @@ namespace Facet.Game
             AppendFeedbackRing(tip, 0.06f + 0.12f * t, Colors.Feedback.StrokePixels, flash, 12);
             AppendLane(tip, tip + direction * (0.22f * (1f - t)),
                 WorldPerPixel * Colors.Feedback.StrokePixels, flash);
-        }
-
-        /// <summary>A hollow frame plus an outlet chevron. No outline: the ore mark underneath IS the
-        /// drill's identity, so the frame only frames it.</summary>
-        private void AppendDrill(in MachineSnapshot machine)
-        {
-            var centre = CellCentre(machine.Cell);
-            VisualStyle style = Over(machine.Build);
-            Palette.MachineLook look = Colors.Machines;
-
-            if (IsSprite(style))
-            {
-                // A sprite replaces the body's mark, not its footprint: the frame is what stands on the
-                // ground, so the shipped frame is what drops the shadow under an authored one.
-                AppendFrameShadow(machine.Cell, look, style.Offset);
-                DrawSprite(style, centre, Damaged(Color.white, machine));
-                AppendChevron(machine.Cell, machine.Direction, FillOf(style, machine.Behavior));
-                return;
-            }
-
-            var origin = new Vector2(machine.Cell.X, machine.Cell.Y);
-            Color body = Damaged(FillOf(style, machine.Behavior), machine);
-
-            AppendFrameShadow(machine.Cell, look, Vector2.zero);
-
-            FrameBars(origin, look, _frameBars);
-            for (int i = 0; i < _frameBars.Length; i++)
-                AppendRect(_frameBars[i].xMin, _frameBars[i].yMin, _frameBars[i].xMax, _frameBars[i].yMax,
-                    body);
-
-            AppendChevron(machine.Cell, machine.Direction, body);
         }
 
         /// <summary>Hexagon body with the piece in the chamber as its badge (nothing when the chamber is
@@ -378,8 +329,47 @@ namespace Facet.Game
                 AppendBody(points, centre, body, OutlineOf(style), BodyOutlineWidth(style, outlineWidth));
             }
 
-            // The blade: the item's own centre line, along the flow, where the cut is made.
-            AppendLane(centre - forward * 0.5f, centre + forward * 0.5f, outlineWidth * 0.5f, Colors.Outline);
+            // Subtle dual-lane channel beds inside the housing so the two parallel lanes read immediately.
+            Color channel = Color.Lerp(body, Colors.Outline, 0.28f);
+            float channelHalf = look.OperatorRadius * 0.56f;
+            float channelSpan = look.OperatorRadius * 0.72f;
+            AppendLane(centre - forward * channelSpan, centre + forward * channelSpan, channelHalf, channel);
+            AppendLane(laneCentre - forward * channelSpan, laneCentre + forward * channelSpan, channelHalf, channel);
+
+            // Dividing seam between the two bays, plus a short cross-transfer slot showing where the
+            // displaced half shifts over into the second lane.
+            Vector2 midBetween = (centre + laneCentre) * 0.5f;
+            AppendLane(midBetween - forward * (look.OperatorRadius * 0.65f),
+                midBetween + forward * (look.OperatorRadius * 0.65f), outlineWidth * 0.45f, Colors.Outline);
+            AppendLane(centre, laneCentre, outlineWidth * 0.55f, channel);
+
+            // The blade: a high-contrast steel cutting rail down the primary lane's centre line, backed
+            // by outline ink so it pops clearly against the dark housing.
+            float bladeSpan = look.OperatorRadius * 0.58f;
+            AppendLane(centre - forward * bladeSpan, centre + forward * bladeSpan,
+                outlineWidth * 1.15f, Colors.Outline);
+            AppendLane(centre - forward * (bladeSpan * 0.92f), centre + forward * (bladeSpan * 0.92f),
+                outlineWidth * 0.55f, Colors.MachineIdle);
+
+            // Permanent port direction indicators so input (back) and both outputs (front) are unmistakable
+            // even before belts are connected.
+            Dir back = flow.Opposite();
+            bool hasInput = inHere.Has(back) || inThere.Has(back);
+            Color inColor = hasInput ? Colors.MachineIdle : Colors.HudAccent;
+            AppendChevron(centre - forward * 0.34f, flow,
+                look.ChevronBack * 0.85f, look.ChevronHalfWidth * 1.05f, look.ChevronLength * 1.05f, inColor);
+
+            float warnPulse = 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(_seconds * 5f));
+            Color missingOut = Color.Lerp(Colors.MachineIdle, Colors.BeltBlocked, warnPulse);
+            bool primaryMissing = !machine.Shape.IsEmpty && !outHere.Has(flow);
+            bool laneMissing = !machine.Shape2.IsEmpty && !outThere.Has(flow);
+
+            AppendChevron(centre + forward * 0.34f, flow,
+                look.ChevronBack * 0.85f, look.ChevronHalfWidth * 1.05f, look.ChevronLength * 1.05f,
+                primaryMissing ? missingOut : Colors.MachineIdle);
+            AppendChevron(laneCentre + forward * 0.34f, flow,
+                look.ChevronBack * 0.85f, look.ChevronHalfWidth * 1.05f, look.ChevronLength * 1.05f,
+                laneMissing ? missingOut : Colors.MachineIdle);
 
             AppendIcon(_carriedIcons, machine.Shape, centre, null);
             AppendIcon(_carriedIcons, machine.Shape2, laneCentre, null);
@@ -410,11 +400,10 @@ namespace Facet.Game
             };
         }
 
-        /// <summary>A bridge over the jumped tile and a bed leading up to it. The bridge is two rails with the
-        /// same collar at each end, spanning exactly the jumped tile, so whatever it crosses sits in its middle -
-        /// the collars and the gap under the tube read as "over". The pipe's own tile is the bed, in the belts'
-        /// colours as the splitter's stubs are, so a crossing reads belt, bridge, belt. The item rides the bed
-        /// and then the tube at its work fraction.</summary>
+        /// <summary>A 3-tile bridge: an entry bed on the home tile, elevated twin rails with collars
+        /// spanning over the unowned middle tile, and an exit bed on the far tile two cells ahead. Whatever
+        /// sits on the middle tile shows cleanly under the bridge. The carried item rides from the entry
+        /// edge across all 3 tiles to the exit edge at its work fraction.</summary>
         private void AppendPipe(in MachineSnapshot machine, float outlineWidth)
         {
             var centre = CellCentre(machine.Cell);
@@ -427,114 +416,124 @@ namespace Facet.Game
             Palette.MachineLook look = Colors.Machines;
             Vector2 entry = centre - forward * 0.5f;
             Vector2 rise = centre + forward * 0.5f;
-            Vector2 landing = centre + forward * 1.5f;
+            Vector2 drop = centre + forward * 1.5f;
+            Vector2 exit = centre + forward * 2.5f;
+            Vector2 exitCentre = centre + forward * 2f;
 
             if (IsSprite(style))
             {
-                // The tubes are the machine's footprint; a sprite body still rides on them, so they are
-                // what its shadow is made of.
-                AppendShadowLane(entry + right * look.PipeRailOffset, landing + right * look.PipeRailOffset,
+                AppendShadowLane(entry + right * look.PipeRailOffset, exit + right * look.PipeRailOffset,
                     look.PipeRailWidth);
-                AppendShadowLane(entry - right * look.PipeRailOffset, landing - right * look.PipeRailOffset,
+                AppendShadowLane(entry - right * look.PipeRailOffset, exit - right * look.PipeRailOffset,
                     look.PipeRailWidth);
                 DrawSprite(style, centre, Damaged(Color.white, machine));
+                DrawSprite(style, exitCentre, Damaged(Color.white, machine));
                 AppendChevron(machine.Cell, machine.Direction, body);
             }
             else
             {
-                // The bed is on the ground, so it casts nothing; rails first, as the belt view lays them.
+                // Entry bed (tile 0) and exit bed (tile 2) sit on the ground in the belts' colours.
                 Palette.BeltLook bed = Colors.Belts;
                 float rail = Mathf.Max(0f, bed.RailWidth);
-                if (rail > 0f) AppendLane(entry, rise, bed.HalfWidth + rail, Colors.BeltRail);
+                if (rail > 0f)
+                {
+                    AppendLane(entry, rise, bed.HalfWidth + rail, Colors.BeltRail);
+                    AppendLane(drop, exit, bed.HalfWidth + rail, Colors.BeltRail);
+                }
                 AppendLane(entry, rise, bed.HalfWidth, Colors.Belt);
+                AppendLane(drop, exit, bed.HalfWidth, Colors.Belt);
 
-                AppendLane(rise + right * look.PipeRailOffset, landing + right * look.PipeRailOffset,
+                // Elevated twin rails spanning cleanly over the jumped middle tile (tile 1).
+                AppendLane(rise + right * look.PipeRailOffset, drop + right * look.PipeRailOffset,
                     look.PipeRailWidth, body);
-                AppendLane(rise - right * look.PipeRailOffset, landing - right * look.PipeRailOffset,
+                AppendLane(rise - right * look.PipeRailOffset, drop - right * look.PipeRailOffset,
                     look.PipeRailWidth, body);
 
-                // The two rails, and not the collars: a collar crosses both rails, and two translucent
-                // silhouettes laid over each other read as a darker patch than either.
-                AppendShadowLane(rise + right * look.PipeRailOffset, landing + right * look.PipeRailOffset,
+                // Shadow under the elevated rails only, so the bridge reads as raised above the middle tile.
+                AppendShadowLane(rise + right * look.PipeRailOffset, drop + right * look.PipeRailOffset,
                     look.PipeRailWidth);
-                AppendShadowLane(rise - right * look.PipeRailOffset, landing - right * look.PipeRailOffset,
+                AppendShadowLane(rise - right * look.PipeRailOffset, drop - right * look.PipeRailOffset,
                     look.PipeRailWidth);
 
-                // One collar on each edge of the jumped tile, centred on the edge, so the two ends mirror.
+                // One collar on each edge of the jumped middle tile, anchoring both ends of the bridge.
                 float ct = look.PipeCollarThickness;
                 float cw = look.PipeCollarHalfWidth;
                 AppendLane(rise + right * cw, rise - right * cw, ct, body);
-                AppendLane(landing + right * cw, landing - right * cw, ct, body);
+                AppendLane(drop + right * cw, drop - right * cw, ct, body);
 
-                // The facing sits on the bed, the pipe's own tile, clear of the collar at its edge.
+                // Entry chevron on tile 0 and exit chevron on tile 2 so flow direction (in -> out) is unmistakable.
                 AppendChevron(centre, machine.Direction, look.ChevronBack, look.ChevronHalfWidth,
+                    look.ChevronLength, Colors.HudAccent);
+                AppendChevron(exitCentre, machine.Direction, look.ChevronBack, look.ChevronHalfWidth,
                     look.ChevronLength, body);
             }
 
-            AppendIcon(_pipeIcons, machine.Shape, entry + forward * (2f * machine.Work), null);
+            AppendIcon(_pipeIcons, machine.Shape, entry + forward * (3f * machine.Work), null);
         }
 
-        /// <summary>The hub plus one stub per live port, read off the belts as the simulation does; the
-        /// buffered item sits at the centre.</summary>
+        /// <summary>Classic 1x2 across-the-flow balancer: one housing spanning both parallel lanes, recessed
+        /// lane channels linked by a central balance bridge + diamond hub, two back IN chevrons, and two
+        /// front OUT chevrons.</summary>
         private void AppendSplitter(in MachineSnapshot machine, float outlineWidth)
         {
-            var centre = CellCentre(machine.Cell);
+            Palette.MachineLook look = Colors.Machines;
             VisualStyle style = Over(machine.Build);
 
-            AppendPortStubs(machine, centre, Colors.Machines.SplitterHubHalfSize);
+            Dir flow = machine.Direction;
+            Dir lane = MachineFootprint.LaneOf(flow);
+            Int2 laneCell = machine.Cell + lane.Offset();
+
+            Vec2 flow2 = flow.ToVec();
+            var forward = new Vector2(flow2.X, flow2.Y);
+            var centre = CellCentre(machine.Cell);
+            var laneCentre = CellCentre(laneCell);
+            Vector2 midBetween = (centre + laneCentre) * 0.5f;
+            Color body = Damaged(FillOf(style, machine.Behavior), machine);
+
+            World.Machines.PortMasksAt(machine.Cell, out DirMask inHere, out DirMask outHere);
+            World.Machines.PortMasksAt(laneCell, out DirMask inThere, out DirMask outThere);
+            AppendPortStubs(inHere, outHere, centre, look.OperatorRadius * 0.8f);
+            AppendPortStubs(inThere, outThere, laneCentre, look.OperatorRadius * 0.8f);
 
             if (IsSprite(style))
             {
-                AppendShadow(_splitterHub, centre + style.Offset);
+                AppendShadow(CutterBodyFor(flow), centre + style.Offset);
                 DrawSprite(style, centre, Damaged(Color.white, machine));
             }
             else
             {
-                AppendBody(BodyOf(style, _splitterHub), centre,
-                    Damaged(FillOf(style, machine.Behavior), machine),
-                    OutlineOf(style), BodyOutlineWidth(style, outlineWidth));
+                Vector2[] points = Overridden(style)
+                    ? BodyOf(style, _splitterHub)
+                    : CutterBodyFor(flow);
+
+                AppendBody(points, centre, body, OutlineOf(style), BodyOutlineWidth(style, outlineWidth));
             }
 
-            AppendIcon(_carriedIcons, machine.Shape, centre, null);
-        }
+            // Dual parallel lane channels linked across the middle by a balance bridge.
+            Color channel = Color.Lerp(body, Colors.Outline, 0.28f);
+            float channelHalf = look.OperatorRadius * 0.52f;
+            float channelSpan = look.OperatorRadius * 0.72f;
+            AppendLane(centre - forward * channelSpan, centre + forward * channelSpan, channelHalf, channel);
+            AppendLane(laneCentre - forward * channelSpan, laneCentre + forward * channelSpan, channelHalf, channel);
+            AppendLane(centre, laneCentre, look.OperatorRadius * 0.42f, channel);
 
-        /// <summary>The router: a triangle whose apex points out the side the filtered item leaves by,
-        /// with that routing badge at the centre and a stub per live port - both things a sorter can be
-        /// wrong about (side and filter) on screen at once.
-        ///
-        /// Core's badge names the exact item a sorter routes for; a <em>contains a mineral</em> rule has no
-        /// single item to name, so the badge is that mineral's whole figure - the same swatch the HUD's
-        /// picker paints, so the machine on the map and the card beside it say the same thing rather than one
-        /// of them saying nothing.
-        ///
-        /// The apex is the direction readout, so a sorter needs no chevron. Stubs are drawn first and the
-        /// body covers their inner ends, as with the operators and the splitter.</summary>
-        private void AppendSorter(in MachineSnapshot machine, float outlineWidth)
-        {
-            var centre = CellCentre(machine.Cell);
-            VisualStyle style = Over(machine.Build);
+            // Central cross-balance bar + bright diamond hub distinguishing Splitter from Cutter.
+            AppendLane(centre, laneCentre, outlineWidth * 0.95f, Colors.Outline);
+            AppendLane(centre, laneCentre, outlineWidth * 0.48f, Colors.MachineIdle);
+            AppendBody(ProcMesh.RegularPolygon(4, 0.16f, 0f), midBetween, Colors.MachineIdle, Colors.Outline,
+                outlineWidth * 0.6f);
 
-            // 0.75 r reaches inside the triangle's incircle (r/2), so the body covers each stub's inner end.
-            AppendPortStubs(machine, centre, Colors.Machines.SorterRadius * 0.75f);
+            // 2 back IN chevrons (HudAccent) and 2 front OUT chevrons (MachineIdle).
+            AppendChevron(centre - forward * 0.34f, flow,
+                look.ChevronBack * 0.82f, look.ChevronHalfWidth * 1.0f, look.ChevronLength * 1.0f, Colors.HudAccent);
+            AppendChevron(laneCentre - forward * 0.34f, flow,
+                look.ChevronBack * 0.82f, look.ChevronHalfWidth * 1.0f, look.ChevronLength * 1.0f, Colors.HudAccent);
+            AppendChevron(centre + forward * 0.34f, flow,
+                look.ChevronBack * 0.82f, look.ChevronHalfWidth * 1.0f, look.ChevronLength * 1.0f, Colors.MachineIdle);
+            AppendChevron(laneCentre + forward * 0.34f, flow,
+                look.ChevronBack * 0.82f, look.ChevronHalfWidth * 1.0f, look.ChevronLength * 1.0f, Colors.MachineIdle);
 
-            if (IsSprite(style))
-            {
-                // The triangle is the machine's facing readout, so a sprite body still stands on it.
-                AppendShadow(Rotated(_sorterBody, ScratchFor(ref _sorterRotated, _sorterBody.Length),
-                    FacingAngle(machine.Direction)), centre + style.Offset);
-                DrawSprite(style, centre, Damaged(Color.white, machine));
-            }
-            else
-            {
-                Vector2[] body = BodyOf(style, _sorterBody);
-                AppendRotatedPolygon(body, ScratchFor(ref _sorterRotated, body.Length), centre,
-                    FacingAngle(machine.Direction), Damaged(FillOf(style, machine.Behavior), machine),
-                    OutlineOf(style), BodyOutlineWidth(style, outlineWidth));
-            }
-
-            // The badge is Core's own reading of the machine's filter - a mineral rule drawn as the full
-            // mineral it asks for - so the view draws what it is handed and resolves nothing itself.
-            AppendIcon(_sorterIcons, machine.Shape, centre, null);
+            AppendIcon(_carriedIcons, machine.Shape, midBetween, null);
         }
 
         /// <summary>A cached polygon rotated about the origin by an angle in degrees, through a scratch
@@ -582,39 +581,6 @@ namespace Facet.Game
         {
             AppendShadow(points, centre);
             AppendPolygon(points, centre, fill, outline, width);
-        }
-
-        /// <summary>The drill frame's shadow: the same four bars the visible frame is drawn from, which meet
-        /// at their ends rather than overlapping, so the translucent pass never blends a bar with itself. The
-        /// offset is a sprite body's own displacement, so an authored frame's shadow stays under it.</summary>
-        private void AppendFrameShadow(Int2 cell, Palette.MachineLook look, Vector2 offset)
-        {
-            FrameBars(new Vector2(cell.X + offset.x, cell.Y + offset.y), look, _frameBars);
-            for (int i = 0; i < _frameBars.Length; i++)
-                AppendShadowRect(_frameBars[i].xMin, _frameBars[i].yMin, _frameBars[i].xMax, _frameBars[i].yMax);
-        }
-
-        /// <summary>The drill frame's four bars, in tile coordinates: the one layout the visible frame and
-        /// its shadow are both read from, so an edit to the frame cannot leave the shadow behind. Filled into
-        /// the caller's array because this runs once per drill per frame.
-        ///
-        /// Shared with <see cref="TutorialGuideView"/>: a lesson that ghosts a drill has to promise the frame
-        /// the placed one stands in, so the ghost draws these bars rather than a second reading of the
-        /// palette's insets.</summary>
-        internal static void FrameBars(Vector2 origin, Palette.MachineLook look, Rect[] into)
-        {
-            float lo = look.FrameInset;
-            float hiInner = 1f - look.FrameInset - look.FrameThickness;
-            float hi = 1f - look.FrameInset;
-            float thickness = look.FrameThickness;
-
-            float across = 1f - 2f * lo;
-            float along = hiInner - lo - thickness;
-
-            into[0] = new Rect(origin.x + lo, origin.y + lo, across, thickness);                  // bottom
-            into[1] = new Rect(origin.x + lo, origin.y + hiInner, across, thickness);             // top
-            into[2] = new Rect(origin.x + lo, origin.y + lo + thickness, thickness, along);       // left
-            into[3] = new Rect(origin.x + hi - thickness, origin.y + lo + thickness, thickness, along); // right
         }
 
         /// <summary>The rotation scratch, grown to fit whatever body it is handed - an override's
@@ -714,6 +680,14 @@ namespace Facet.Game
             // said in a picture - there is no last-round-to-grey-out any more, because a loaded chamber is
             // what the badge now means.
             AppendIcon(_roundIcons, machine.Shape, centre, null);
+
+            // Quiet when armed or idle; highlight only when the turret is out of reach of every enemy route.
+            if (!World.TurretReachesEnemies(machine.Cell, machine.Build))
+            {
+                float r = Colors.Machines.TurretRadius + 0.09f;
+                AppendFeedbackRing(centre, r, 4f, Colors.Outline, 24);
+                AppendFeedbackRing(centre, r, 2f, Colors.Jam, 24);
+            }
         }
 
         /// <summary>One quad from the body centre out along the aim, normalized by the tick; a zero Aim
@@ -800,7 +774,13 @@ namespace Facet.Game
             }
 
             AppendPortStubs(DirMask.All, DirMask.None, centre, look.SinkHoleHalfSize);
-            AppendPolygon(_sinkHole, centre, Colors.Outline, Colors.Platform, outlineWidth * 0.5f);
+            AppendPolygon(_sinkHole, centre, Colors.Outline, Colors.Jam, outlineWidth * 0.85f);
+
+            // Crossed disposal / shredder X inside the pit so it reads unmistakably as a trash/destroy unit.
+            float arm = look.SinkHoleHalfSize * 0.62f;
+            float stroke = outlineWidth * 0.65f;
+            AppendLane(centre + new Vector2(-arm, -arm), centre + new Vector2(arm, arm), stroke, Colors.Jam);
+            AppendLane(centre + new Vector2(-arm, arm), centre + new Vector2(arm, -arm), stroke, Colors.Jam);
         }
 
         private void AppendChevron(Int2 cell, Dir direction, Color color)        {

@@ -37,7 +37,7 @@ namespace Facet.Core
         public readonly int Width;
         public readonly int Height;
 
-        /// <summary>The mineral the vein yields. A drill mines it as the full shape of that mineral, which
+        /// <summary>The mineral the vein yields. Belts mine it as the full shape of that mineral, which
         /// is the root of every chain the map can build - and the reason the wave generator's demand pool
         /// is a map property: no square ore, no square-family shapes.</summary>
         public readonly Quad Mineral;
@@ -68,7 +68,7 @@ namespace Facet.Core
         public readonly int Width;
         public readonly int Height;
 
-        /// <summary>Shapes the run starts with: the bootstrap budget for the first drill, its line home,
+        /// <summary>Shapes the run starts with: the bootstrap budget for the first belt line home,
         /// and the first defence. The unit is a complete shape whatever mineral it is made of - see
         /// <see cref="CurrencyMineral"/> for the one this map's money is drawn as.</summary>
         public readonly int StartShapes;
@@ -163,7 +163,7 @@ namespace Facet.Core
             MismatchDamage = Math.Clamp(mismatchDamage, 0f, 1f);
 
             // The money, named off the map's own veins rather than authored beside them: the first mineral
-            // the patch list yields, which is the one a drill on this map will first put on a belt.
+            // the patch list yields, which is the one a belt on ore will first put on the line.
             Quad[] minerals = MineralList();
             CurrencyMineral = minerals.Length > 0 ? minerals[0] : Quad.Circle;
         }

@@ -17,7 +17,7 @@ namespace Facet.Tests
         /// <summary>
         /// The rig both headline tests run on, on a 20x12 map (Core at (8,4)-(11,7)).
         ///
-        /// A drill at (3,6) pushes onto the belt at (4,6), which feeds the <em>back</em> of a cutter flowing
+        /// A belt on ore at (3,6) feeds the belt at (4,6), which feeds the <em>back</em> of a cutter flowing
         /// east at (5,6) - so the machine cuts top from bottom, the top half is the piece on its left and
         /// keeps the fed lane, and the bottom half leaves a lane over to (5,5)'s front. The top half then has
         /// the Core as its customer, two belts away, and the Core eats anything (it banks the complete shapes
@@ -27,9 +27,7 @@ namespace Facet.Tests
         private static void BuildFork(SimWorld world, bool sink)
         {
             world.Terrain.SetOre(new Int2(3, 6), Quad.Circle);
-            Sim.Place(world, BuildKind.Drill, new Int2(3, 6), Dir.East);
-
-            Sim.LayRun(world, new Int2(4, 6), Dir.East, 1);                    // into the cutter's back
+            Sim.LayRun(world, new Int2(3, 6), Dir.East, 2);                    // (3,6) mines, (4,6) into the cutter's back
             Sim.Place(world, BuildKind.Cutter, new Int2(5, 6), Dir.East);     // lane tile (5,5)
 
             Sim.LayRun(world, new Int2(6, 6), Dir.East, 2);                   // (6,6) (7,6), into the Core
@@ -38,7 +36,7 @@ namespace Facet.Tests
         }
 
         /// <summary>
-        /// How many times the drill's own belt handed its item on in <paramref name="ticks"/> - the honest
+        /// How many times the feed belt handed its item on in <paramref name="ticks"/> - the honest
         /// measure of whether a line is still running, taken where the factory's first machine can see it.
         /// An occupied cell that never empties is a line that has stopped, whatever any machine's card says.
         /// </summary>
@@ -71,7 +69,7 @@ namespace Facet.Tests
             SimWorld world = Sim.NewWorld(20, 12);
             BuildFork(world, sink: false);
 
-            Sim.Tick(world, 300);   // ten seconds: the drill makes ten, and the cutter would cut six pairs
+            Sim.Tick(world, 300);   // ten seconds: the vein mines ten, and the cutter would cut six pairs
 
             Assert.IsTrue(world.Belts.IsBlocked(new Int2(6, 5)),
                 "the surplus lane ends in the air, and the segment that ends it is the one marked");
@@ -81,7 +79,7 @@ namespace Facet.Tests
             Assert.Greater(Sim.MachineAt(world, new Int2(5, 6)).OutputCount2, 0,
                 "the cutter is holding the half nobody wants, and cannot make another pair");
             Assert.AreEqual(0, HandoffsOver(world, new Int2(4, 6), 150),
-                "so the line is dead: five seconds pass and the drill's belt never empties once");
+                "so the line is dead: five seconds pass and the feed belt never empties once");
         }
 
         /// <summary>
@@ -98,12 +96,12 @@ namespace Facet.Tests
 
             MachineState sink = Sim.MachineAt(world, new Int2(7, 5));
             Assert.GreaterOrEqual(sink.Swallowed, 4,
-                "the drain ate the surplus as it arrived, one a second of drilling");
+                "the drain ate the surplus as it arrived, one a second of mining");
             Assert.AreEqual(0, world.Belts.BlockedCount, "nothing on this map has nowhere to go");
             Assert.AreEqual(0, world.Belts.JamCount);
 
             Assert.GreaterOrEqual(HandoffsOver(world, new Int2(4, 6), 150), 3,
-                "and five seconds later the drill is still handing its items on, one every second and a half");
+                "and five seconds later the feed belt is still handing its items on, one every second and a half");
         }
 
         /// <summary>

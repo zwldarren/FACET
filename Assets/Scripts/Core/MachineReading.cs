@@ -11,6 +11,9 @@ namespace Facet.Core
     /// <c>Warn</c> is the state a building is in that a fix at the cursor would change.</summary>
     public enum NoteSeverity { Neutral, Good, Warn }
 
+    /// <summary>How a turret's loaded round compares to the current or upcoming wave's weaknesses.</summary>
+    public enum TurretAmmoMatch { Unarmed, NoWave, Matched, Mismatched }
+
     /// <summary>A line about a building plus how urgently it should be said, never the colour -
     /// colour is a palette question and lives in the view.</summary>
     public readonly struct ReadingNote
@@ -46,14 +49,11 @@ namespace Facet.Core
     {
         // ---------------------------------------------------------------- landings
 
-        /// <summary>The cell a drill pushes its mined shape onto: the tile it faces. One statement -
-        /// the tick mines through it and the note describes it, so neither can drift.</summary>
-        public static Int2 DrillLanding(Int2 cell, Dir direction) => cell + direction.Offset();
-
-        /// <summary>The cell a pipe drops its carried shape onto: two tiles along its facing, jumping
-        /// exactly one. One statement - the tick delivers through it and the note describes it, so the
-        /// picture cannot drift from the simulation.</summary>
-        public static Int2 PipeLanding(Int2 cell, Dir direction) => cell + direction.Offset() * 2;
+        /// <summary>The cell a pipe drops its carried shape onto: the belt directly ahead of its exit tile
+        /// (three tiles along its facing from the entry tile, jumping over the middle tile). One statement -
+        /// the tick delivers through it and the note describes it, so the picture cannot drift from the
+        /// simulation.</summary>
+        public static Int2 PipeLanding(Int2 cell, Dir direction) => cell + direction.Offset() * 3;
 
         // ---------------------------------------------------------------- the catalogue
 
@@ -64,12 +64,10 @@ namespace Facet.Core
             switch (def.Behavior)
             {
                 case BehaviorKind.Turret: return MachineRole.Defence;
-                case BehaviorKind.Drill: return MachineRole.Mining;
                 case BehaviorKind.Cutter:
                 case BehaviorKind.Rotator:
                 case BehaviorKind.Stacker: return MachineRole.Processing;
-                case BehaviorKind.Splitter:
-                case BehaviorKind.Sorter: return MachineRole.Routing;
+                case BehaviorKind.Splitter: return MachineRole.Routing;
                 case BehaviorKind.Pipe: return MachineRole.Transport;
                 // The drain: not routing, because it decides nothing - it is where a line's surplus ends.
                 case BehaviorKind.Sink: return MachineRole.Waste;
@@ -128,13 +126,6 @@ namespace Facet.Core
                     return "joins two pieces into one round · a circle top half + a square bottom half make " +
                            "one mixed shape · the two pieces must not overlap";
 
-                case BehaviorKind.Sorter:
-                    // The row's words alone: what this sorter actually routes for is the machine's own
-                    // filter, which can be re-set from the card, and the live note below says it. Quoting
-                    // the row's filter here would put the definition's rule and the machine's rule on one
-                    // card, disagreeing the moment the player re-routes it.
-                    return def.Description;
-
                 case BehaviorKind.Sink:
                     // The one card that has to teach a rule rather than describe a machine: a new player
                     // meets a stalling cutter long before they think of throwing the surplus away.
@@ -142,7 +133,6 @@ namespace Facet.Core
                            "goes when nothing wants it";
 
                 case BehaviorKind.None:
-                case BehaviorKind.Drill:
                 case BehaviorKind.Pipe:
                 case BehaviorKind.Splitter:
                     return def.Description;
@@ -160,11 +150,6 @@ namespace Facet.Core
         {
             switch (def.Behavior)
             {
-                case BehaviorKind.Drill:
-                    return def.Interval > 0f
-                        ? (1f / def.Interval).ToString("0.##") + " shapes/s mined"
-                        : string.Empty;
-
                 case BehaviorKind.Cutter:
                     return def.Interval.ToString("0.##") + " s per split · both pieces leave at once · holds " +
                            CutterBehavior.SlotBuffer + " a lane";
@@ -177,7 +162,7 @@ namespace Facet.Core
 
                 case BehaviorKind.Pipe:
                     return def.Interval > 0f
-                        ? "crosses 2 tiles · " + def.Interval.ToString("0.##") + " s per item"
+                        ? "3-tile bridge · jumps middle · " + def.Interval.ToString("0.##") + " s per item"
                         : string.Empty;
 
                 case BehaviorKind.Turret:
@@ -189,11 +174,8 @@ namespace Facet.Core
                            " if not · range " + spec.Range.ToString("0.##") + " tiles";
                 }
 
-                case BehaviorKind.Sorter:
-                    return "one shape leaves by the side it faces · the rest take the other outlets";
-
                 case BehaviorKind.Splitter:
-                    return "deals items round-robin · skips blocked outlets · merge two into one and the outlet runs 2×";
+                    return "1x2 balancer · 2 back inputs, 2 front outputs · merge 2 into 1 for 2× speed";
 
                 case BehaviorKind.Sink:
                     return "1 × 1 tile · no outlet · never jams · eats "
@@ -238,7 +220,7 @@ namespace Facet.Core
 
         /// <summary>
         /// What this building is doing right now, dispatched on its behaviour. The geometry a sentence
-        /// names (a drill's landing, a pipe's) comes from the same functions the tick delivers through,
+        /// names (such as a pipe's landing) comes from the same functions the tick delivers through,
         /// so the card cannot describe a machine the simulation does not have.
         /// </summary>
         public static ReadingNote LiveNote(SimWorld world, Int2 cell, in MachineSnapshot machine)
@@ -248,19 +230,6 @@ namespace Facet.Core
 
             switch (def.Behavior)
             {
-                case BehaviorKind.Drill:
-                {
-                    Int2 onto = DrillLanding(cell, machine.Direction);
-                    Quad mineral = world.Terrain.OreAt(cell);
-                    // The drill pushes through the same outlet rule as every machine (its out mask): a belt
-                    // in front that does not point back into it, whichever way it then runs.
-                    return !machine.OutMask.IsEmpty
-                        ? new ReadingNote("mining " + Shape.MineralName(mineral) + " onto " + onto,
-                            NoteSeverity.Neutral)
-                        : new ReadingNote("nothing to push onto at " + onto +
-                            " - lay a belt there that does not point into it", NoteSeverity.Warn);
-                }
-
                 case BehaviorKind.Cutter:
                 {
                     if (machine.OutMask.IsEmpty) return NoOutlet();
@@ -363,15 +332,9 @@ namespace Facet.Core
                     if (machine.OutMask.IsEmpty) return NoOutlet();
 
                     return machine.Shape.IsEmpty
-                        ? new ReadingNote("dealing whatever arrives round robin", NoteSeverity.Neutral)
-                        : new ReadingNote("holding " + machine.Shape.Describe() + " - every outlet is full",
+                        ? new ReadingNote("balancing both lanes evenly", NoteSeverity.Neutral)
+                        : new ReadingNote("holding " + machine.Shape.Describe() + " - both front outlets are full",
                             NoteSeverity.Warn);
-
-                case BehaviorKind.Sorter:
-                    if (machine.OutMask.IsEmpty) return NoOutlet();
-
-                    return new ReadingNote(machine.Filter.Describe() + " leaves by the side it faces · the rest " +
-                        "take the other outlets", NoteSeverity.Neutral);
 
                 case BehaviorKind.Turret:
                 {
@@ -379,9 +342,21 @@ namespace Facet.Core
                     // the shape the line is feeding the gun, which is the thing a player cannot otherwise see
                     // - and whether there is anything to shoot. An empty chamber is the "starved" state, said
                     // with the word the HUD's own diagnostic uses.
+                    bool reaches = world.TurretReachesEnemies(cell, machine.Build);
                     if (!machine.Armed)
-                        return new ReadingNote("starved - an empty chamber, nothing waiting on its lines",
+                        return new ReadingNote(reaches
+                            ? "starved - an empty chamber, nothing waiting on its lines"
+                            : "starved - empty chamber · out of reach of the enemies' road",
                             NoteSeverity.Warn);
+
+                    if (!reaches)
+                        return new ReadingNote("out of reach - loaded with " + machine.Shape.Describe() +
+                            " · range does not touch the enemies' road", NoteSeverity.Warn);
+
+                    if (TurretMatch(world, in machine) == TurretAmmoMatch.Mismatched)
+                        return new ReadingNote("wrong shape (" + machine.Shape.Describe() + ") - deals " +
+                            ResistShare(world.Map.MismatchDamage) + " · wave wants " +
+                            WaveWeaknesses(world.Waves.NextWaveDefinition), NoteSeverity.Warn);
 
                     return new ReadingNote("loaded with " + machine.Shape.Describe() + " · " +
                         (machine.HasTarget ? "a target in range" : "nothing in range"), NoteSeverity.Good);
@@ -410,8 +385,8 @@ namespace Facet.Core
         }
 
         /// <summary>What a built machine's facing means to it: a cutter's cut line and which piece leaves
-        /// by which side, a rotator's outlet, a sorter's filtered shape, a turret's resting barrel, a
-        /// drill's landing and a pipe's crossing. The hubs that read their ports off the belts around them
+        /// by which side, a rotator's outlet, a turret's resting barrel, and a
+        /// pipe's crossing. The hubs that read their ports off the belts around them
         /// have no facing of their own to name, and say so - the same rule the ghost draws its arrow by,
         /// <see cref="MachineDef.UsesFacing"/>.</summary>
         public static string FacingNote(in MachineDef def, in MachineSnapshot machine)
@@ -425,8 +400,6 @@ namespace Facet.Core
             switch (machine.Behavior)
             {
                 case BehaviorKind.Turret: return "barrel rests " + DirName(machine.Direction);
-                case BehaviorKind.Sorter:
-                    return machine.Filter.Describe() + " leaves " + DirName(machine.Direction);
 
                 case BehaviorKind.Cutter:
                     return "runs " + DirName(machine.Direction) + ", cutting " + CutNote(machine.Direction) +
@@ -434,7 +407,6 @@ namespace Facet.Core
                            DirName(MachineFootprint.LaneOf(machine.Direction));
 
                 case BehaviorKind.None:      // a belt: its facing is where it carries
-                case BehaviorKind.Drill:
                 case BehaviorKind.Pipe:
                 case BehaviorKind.Rotator:
                 case BehaviorKind.Stacker:
@@ -668,23 +640,8 @@ namespace Facet.Core
                     // state the card calls starved.
                     return m.Carried;
 
-                case BehaviorKind.Sorter:
-                    // The filter, not what it happens to be holding: the badge is the machine's
-                    // configuration - which shape leaves by the side it faces - and a badge that
-                    // flickered between two shapes would read as a flickering setting. Resolved through the
-                    // filter's own mode here rather than patched by the view, so the rule is said once: a
-                    // mineral rule has no exact item to draw and draws the full mineral it asks for, and an
-                    // any-shape rule draws nothing, which is its own honest badge.
-                    switch (m.Filter.Mode)
-                    {
-                        case FilterMode.Exact: return m.Filter.Exact;
-                        case FilterMode.Mineral: return Shape.Full(m.Filter.Mineral);
-                        default: return Shape.None;
-                    }
-
                 case BehaviorKind.None:
-                case BehaviorKind.Drill:
-                // A drill draws nothing over its patch and a sink draws nothing at all: a sink holds
+                // A sink draws nothing at all: a sink holds
                 // nothing, so any badge on it would be a lie about a machine whose whole job is to have
                 // nothing left over.
                 case BehaviorKind.Sink:
@@ -704,12 +661,10 @@ namespace Facet.Core
             {
                 case BehaviorKind.Cutter: return m.OutputCount2 > 0 ? m.OutputShape2 : Shape.None;
                 case BehaviorKind.None:
-                case BehaviorKind.Drill:
                 case BehaviorKind.Rotator:
                 case BehaviorKind.Stacker:
                 case BehaviorKind.Pipe:
                 case BehaviorKind.Splitter:
-                case BehaviorKind.Sorter:
                 case BehaviorKind.Turret:
                 case BehaviorKind.Sink:
                     return Shape.None;
@@ -739,9 +694,7 @@ namespace Facet.Core
                     return m.Carried.IsEmpty ? 0f : Fraction(m.Cooldown, def.Interval);
 
                 case BehaviorKind.None:
-                case BehaviorKind.Drill:
                 case BehaviorKind.Splitter:
-                case BehaviorKind.Sorter:
                 case BehaviorKind.Turret:
                 case BehaviorKind.Sink:
                     return 0f;
@@ -750,6 +703,49 @@ namespace Facet.Core
                     throw new ArgumentOutOfRangeException(nameof(def), def.Behavior,
                         "a new behaviour must declare here whether it animates a work fraction");
             }
+        }
+
+        /// <summary>How a turret's loaded round compares to the current or upcoming wave's weaknesses.</summary>
+        public static TurretAmmoMatch TurretMatch(SimWorld world, in MachineSnapshot machine)
+        {
+            if (world == null || !machine.Armed || machine.Shape.IsEmpty) return TurretAmmoMatch.Unarmed;
+
+            WaveDefinition wave = world.Waves.NextWaveDefinition;
+            if (wave == null || wave.Groups.Length == 0) return TurretAmmoMatch.NoWave;
+
+            for (int i = 0; i < wave.Groups.Length; i++)
+                if (wave.Groups[i].Weakness == machine.Shape)
+                    return TurretAmmoMatch.Matched;
+
+            return TurretAmmoMatch.Mismatched;
+        }
+
+        /// <summary>Human-readable list of distinct weakness shapes demanded by <paramref name="wave"/>.</summary>
+        public static string WaveWeaknesses(WaveDefinition wave)
+        {
+            if (wave == null || wave.Groups.Length == 0) return string.Empty;
+
+            var sb = new StringBuilder();
+            for (int i = 0; i < wave.Groups.Length; i++)
+            {
+                Shape weakness = wave.Groups[i].Weakness;
+                if (weakness.IsEmpty) continue;
+
+                bool duplicate = false;
+                for (int j = 0; j < i; j++)
+                {
+                    if (wave.Groups[j].Weakness == weakness)
+                    {
+                        duplicate = true;
+                        break;
+                    }
+                }
+                if (duplicate) continue;
+
+                if (sb.Length > 0) sb.Append(" / ");
+                sb.Append(weakness.Describe());
+            }
+            return sb.ToString();
         }
 
         // ---------------------------------------------------------------- shared spelling

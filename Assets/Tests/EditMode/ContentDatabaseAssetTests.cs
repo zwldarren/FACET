@@ -90,7 +90,7 @@ namespace Facet.Tests
             Assert.IsFalse(table.IsTurret(BuildKind.Cutter), "and only the gun was retuned");
 
             // Everything the asset did not mention is still the shipped value.
-            Assert.AreEqual(ContentDatabase.Default.Machine(BuildKind.Drill).Cost, table.Machine(BuildKind.Drill).Cost);
+            Assert.AreEqual(ContentDatabase.Default.Machine(BuildKind.Rotator).Cost, table.Machine(BuildKind.Rotator).Cost);
             Assert.AreEqual(ContentDatabase.Default.Enemy(EnemyKind.Runner).Hp, table.Enemy(EnemyKind.Runner).Hp, Sim.Tol);
         }
 
@@ -102,7 +102,7 @@ namespace Facet.Tests
             // rework that was a recipe table; it is a filter now.
             _asset.Machines = new[]
             {
-                Retune(BuildKind.Drill, row =>
+                Retune(BuildKind.Rotator, row =>
                 {
                     row.OverrideDiet = true;
                     row.Diet = new ShapeFilterField { Mode = FilterMode.Mineral, Mineral = Quad.Circle };
@@ -110,51 +110,12 @@ namespace Facet.Tests
             };
 
             ContentDatabase table = _asset.ToCore();
-            MachineDef drill = table.Machine(BuildKind.Drill);
+            MachineDef rotator = table.Machine(BuildKind.Rotator);
 
-            Assert.IsTrue(drill.Diet.Matches(Shape.Full(Quad.Circle)), "it still eats circles");
-            Assert.IsFalse(drill.Diet.Matches(Shape.Full(Quad.Square)), "and now refuses squares");
-            Assert.IsTrue(ContentDatabase.Default.Machine(BuildKind.Drill).Diet.Matches(Shape.Full(Quad.Square)),
+            Assert.IsTrue(rotator.Diet.Matches(Shape.Full(Quad.Circle)), "it still eats circles");
+            Assert.IsFalse(rotator.Diet.Matches(Shape.Full(Quad.Square)), "and now refuses squares");
+            Assert.IsTrue(ContentDatabase.Default.Machine(BuildKind.Rotator).Diet.Matches(Shape.Full(Quad.Square)),
                 "where the shipped diet eats anything at all");
-        }
-
-        [Test]
-        public void AMachineRow_CanRetuneASortersFilter_ExactOrByMineral()
-        {
-            var topHalfCircle = Shape.Of(Quad.Circle, Quad.Circle, Quad.Empty, Quad.Empty);
-
-            _asset.Machines = new[]
-            {
-                Retune(BuildKind.Sorter, row => row.Filter = new ShapeFilterField
-                {
-                    Mode = FilterMode.Exact,
-                    Shape = new ShapeField(Quad.Circle, Quad.Circle, Quad.Empty, Quad.Empty),
-                }),
-            };
-
-            ContentDatabase table = _asset.ToCore();
-            ShapeFilter filter = table.Machine(BuildKind.Sorter).Filter;
-
-            Assert.IsTrue(filter.IsExact, "the row's exact mode crossed the boundary");
-            Assert.IsTrue(filter.Matches(topHalfCircle), "and it matches the item it names");
-            Assert.IsFalse(filter.Matches(Shape.Full(Quad.Circle)),
-                "and only that item: an exact filter is orientation-specific");
-
-            // And the other half of the name: a mineral-mode row's payload is a flat field rather than a
-            // nested one, so it is the copy most likely to be dropped on the way across the boundary.
-            ContentDatabaseAsset.MachineRow mineral =
-                Retune(BuildKind.Sorter, row => row.Filter = new ShapeFilterField
-                {
-                    Mode = FilterMode.Mineral,
-                    Mineral = Quad.Square,
-                });
-
-            _asset.Machines = new[] { mineral };
-            ShapeFilter byMineral = _asset.ToCore().Machine(BuildKind.Sorter).Filter;
-
-            Assert.AreEqual(FilterMode.Mineral, byMineral.Mode, "the row's mineral mode landed");
-            Assert.IsTrue(byMineral.Matches(Shape.Full(Quad.Square)), "and it matches the mineral it names");
-            Assert.IsFalse(byMineral.Matches(Shape.Full(Quad.Circle)), "and only that mineral");
         }
 
         [Test]
@@ -205,14 +166,14 @@ namespace Facet.Tests
             // The additive rule applied to the two shape fields, which is the case a designer hits by
             // accident: a row that only wants to change a cost must not silently stop a sorter routing or
             // make a machine starve.
-            _asset.Machines = new[] { Retune(BuildKind.Sorter, row => row.Cost = 3) };
+            _asset.Machines = new[] { Retune(BuildKind.Splitter, row => row.Cost = 3) };
 
             ContentDatabase table = _asset.ToCore();
 
-            Assert.AreEqual(3, table.Machine(BuildKind.Sorter).Cost, "the cost landed");
-            Assert.AreEqual(ContentDatabase.Default.Machine(BuildKind.Sorter).Filter.Describe(),
-                table.Machine(BuildKind.Sorter).Filter.Describe(), "and the filter is still the shipped one");
-            Assert.IsFalse(table.Machine(BuildKind.Sorter).Filter.IsNone);
+            Assert.AreEqual(3, table.Machine(BuildKind.Splitter).Cost, "the cost landed");
+            Assert.AreEqual(ContentDatabase.Default.Machine(BuildKind.Splitter).Diet.Describe(),
+                table.Machine(BuildKind.Splitter).Diet.Describe(), "and the diet is still the shipped one");
+            Assert.IsFalse(table.Machine(BuildKind.Splitter).Diet.IsNone);
         }
 
         [Test]
@@ -237,7 +198,7 @@ namespace Facet.Tests
             // ordinal, which is exactly the insert this protects against.
             _asset.Machines = new[]
             {
-                Retune(BuildKind.Sorter, row =>
+                Retune(BuildKind.Splitter, row =>
                 {
                     row.Build = BuildKind.Turret;   // the dropdown is deliberately the wrong one
                     row.Cost = 7;
@@ -246,11 +207,11 @@ namespace Facet.Tests
 
             ContentDatabase table = _asset.ToCore();
 
-            Assert.AreEqual(7, table.Machine(BuildKind.Sorter).Cost,
-                "the id named the sorter, and the id wins over the dropdown");
+            Assert.AreEqual(7, table.Machine(BuildKind.Splitter).Cost,
+                "the id named the splitter, and the id wins over the dropdown");
             Assert.AreEqual(ContentDatabase.Default.Machine(BuildKind.Turret).Cost,
                 table.Machine(BuildKind.Turret).Cost, "and the turret was left alone");
-            Assert.AreEqual("sorter", table.Machine(BuildKind.Sorter).Id.Value);
+            Assert.AreEqual("splitter", table.Machine(BuildKind.Splitter).Id.Value);
         }
 
         [Test]

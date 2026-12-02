@@ -7,13 +7,12 @@ namespace Facet.Core
     /// <see cref="TutorialState"/> knows how to read off the world, and a new lesson is a new member rather
     /// than a plugin nobody needs yet.
     ///
-    /// Each member is deliberately a <b>fact about the run</b> and not an action performed: "a drill stands"
+    /// Each member is deliberately a <b>fact about the run</b> and not an action performed: "a cutter stands"
     /// rather than "the player pressed 2". A step that watched input could be satisfied by a click that
     /// built nothing, and a tutorial that ticks on the wrong thing is worse than no tutorial at all.</summary>
     public enum TutorialStep : byte
     {
-        /// <summary>A drill stands on a vein somewhere. Any drill, on any patch.</summary>
-        PlaceDrill = 0,
+        // 0 was retired. Left unused so map assets keep their TutorialStep ordinals.
 
         /// <summary>A complete shape has really reached the Core. Judged by the bank
         /// (<see cref="EconomyState.TotalBanked"/>) rather than by the belt: a run of belts that is laid but
@@ -63,9 +62,7 @@ namespace Facet.Core
         /// every other request.</summary>
         Acknowledge = 8,
 
-        /// <summary>The drill is in the player's hand - selected on the bar or by its hotkey - or one already
-        /// stands, so a player who raced ahead is not held on a line they have passed.</summary>
-        SelectDrill = 9,
+        // 9 was retired. Left unused so map assets keep their TutorialStep ordinals.
 
         /// <summary>The belt is in the player's hand, or a shape has already been banked.</summary>
         SelectBelt = 10,
@@ -133,7 +130,7 @@ namespace Facet.Core
 
         // Appended after the target-specific pair: a later turret a lesson only needs to exist, not to stand
         // on one authored tile. A tutorial's job is to teach a decision, and where the second and third gun go
-        // is the player's - a fixed tile there turns a sandbox into a click-the-glowing-square drill.
+        // is the player's - a fixed tile there turns a sandbox into a click-the-glowing-square chore.
         /// <summary>At least <see cref="TutorialTask.Turrets"/> turrets stand anywhere on the map. For a lesson
         /// that has already taught one gun and now wants a second (or third) line without prescribing the
         /// tile: the target-specific pair stays for lessons where the layout itself is the thing taught.</summary>
@@ -431,8 +428,7 @@ namespace Facet.Core
         public const TutorialStep NoStep = (TutorialStep)byte.MaxValue;
 
         /// <summary>An empty line, normalized like every other one: empty text rather than null, an empty
-        /// blueprint rather than a null one, and a step no rule answers rather than
-        /// <see cref="TutorialStep.PlaceDrill"/>, which would tick the moment any drill stands. Readers
+        /// blueprint rather than a null one, and a step no rule answers rather than a default zero. Readers
         /// walking a script they have been told the length of get this instead of a default struct, so
         /// <see cref="TutorialTask"/>'s invariants hold for every task handed out.</summary>
         public static readonly TutorialTask Empty =
@@ -501,8 +497,7 @@ namespace Facet.Core
         /// building here or this throws rather than leaving a map that stalls silently.
         ///
         /// It is deliberately the machine and not its supply chain: <see cref="TutorialStep.BankShape"/> is
-        /// about the bank, and a validator that also demanded belts would cry wolf on a map whose drill faces
-        /// the Core.
+        /// about the bank, not about how shapes reach the Core.
         /// </summary>
         public static BuildKind RequiredBuilding(TutorialStep step)
             => TryRequiredBuilding(step, out BuildKind building)
@@ -521,11 +516,6 @@ namespace Facet.Core
         {
             switch (step)
             {
-                case TutorialStep.PlaceDrill:
-                case TutorialStep.SelectDrill:
-                    building = BuildKind.Drill;
-                    return true;
-
                 // A belt laid on ore mines it (<see cref="BeltMining"/>), so banking needs only belts.
                 case TutorialStep.BankShape:
                 case TutorialStep.SelectBelt:

@@ -447,6 +447,28 @@ namespace Facet.Core
             StartWave(NextWave - 1);
         }
 
+        /// <summary>Return the wave clock to a prep intermission before the current wave so the player can
+        /// adjust their factory and retry it (or press N to start early), keeping all cleared wave progress.</summary>
+        public void RetryCurrentWave(float minPrepSeconds = 30f)
+        {
+            int wave = CurrentWave > 0 ? CurrentWave : NextWave;
+            if (wave <= 0) return;
+
+            _waveIndex = -1;
+            CurrentWave = 0;
+            NextWave = wave;
+            Finished = false;
+            Array.Clear(_groupTimer, 0, _groupTimer.Length);
+            Array.Clear(_groupSpawned, 0, _groupSpawned.Length);
+
+            float prep = MathF.Max(Definition(wave)?.Intermission ?? 0f, minPrepSeconds);
+            IntermissionTotal = prep;
+            _intermissionTicks = SecondsToTicks(prep);
+            IntermissionRemaining = prep;
+            _waitHeld = false;
+            _releaseGrants = 0;
+        }
+
         private void StartWave(int index)
         {
             WaveDefinition wave = Definition(index + 1);

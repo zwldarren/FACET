@@ -93,7 +93,7 @@ namespace Facet.Core
         private readonly MachineSystem _machineSystem;
         private readonly CoreSinkSystem _sink;
 
-        /// <summary>Belts on ore mine it - the drill's job, without the drill.</summary>
+        /// <summary>Belts laid on ore mine it directly.</summary>
         private readonly BeltMining _mining;
 
         /// <summary>How many lines each belt carries, re-read before the belts move whenever the layout has
@@ -113,6 +113,13 @@ namespace Facet.Core
         /// <summary>A restart request from the HUD's button, applied on the next tick so a click lands
         /// on a tick boundary like every other input instead of mutating the run mid-frame.</summary>
         private bool _restartRequested;
+
+        /// <summary>A wave-retry request from the loss screen, keeping the factory layout intact.</summary>
+        private bool _retryWaveRequested;
+
+        private int _reachTick = -1;
+        private readonly List<Int2> _reachRoute = new List<Int2>();
+        private readonly List<Int2> _reachScratch = new List<Int2>();
 
         public SimWorld(MapDefinition map, SimConfig config, ContentDatabase content = null)
         {
@@ -171,6 +178,12 @@ namespace Facet.Core
                 return;
             }
 
+            if (_retryWaveRequested)
+            {
+                _retryWaveRequested = false;
+                if (RetryWave()) return;
+            }
+
             if (Paused || Status != GameStatus.Playing)
             {
                 // A request that arrives while the world is stopped is dropped, not queued: pausing
@@ -224,7 +237,7 @@ namespace Facet.Core
             _paths.Sync();
             Enemies.Step(SimConfig.TickDt, ref Core);
 
-            // The lesson reads the tick that just finished - a drill standing, a shape really banked, a round
+            // The lesson reads the tick that just finished - a shape really banked, a round
             // in a chamber, a half off a cutter - and releases the wave it is waiting on there and then, before
             // the clock step gets to look at the gate. Read after the machines, because the question "is that
             // turret loaded" is the machine system's answer and not the previous tick's.
@@ -318,9 +331,11 @@ namespace Facet.Core
 
             Paused = false;
             Status = GameStatus.Playing;
+            _reachTick = -1;
             TickCount = 0;
             _waveRequested = false;
             _restartRequested = false;
+            _retryWaveRequested = false;
             Events.Tick = 0;
             Events.Clear();
 
@@ -403,6 +418,61 @@ namespace Facet.Core
         /// <summary>Ask for the run to restart on the next tick. The HUD's restart button calls this;
         /// the R key still goes through <see cref="InputCommand.RestartPressed"/>.</summary>
         public void RequestRestart() => _restartRequested = true;
+
+        /// <summary>Whether the lost run can retry the current wave while keeping the factory layout.</summary>
+        public bool CanRetryWave => Status == GameStatus.Lost && Waves.CurrentWave > 0;
+
+        /// <summary>Ask to retry the current wave on the next tick, preserving buildings and belts.</summary>
+        public void RequestRetryWave() => _retryWaveRequested = true;
+
+        /// <summary>Retry the current wave in place: clear enemies and shots, restore the Core and standing
+        /// machines to full health, and reopen a prep intermission before the wave that just fell.</summary>
+        public bool RetryWave()
+        {
+            if (!CanRetryWave) return false;
+
+            _retryWaveRequested = false;
+            Enemies.Clear();
+            Projectiles.Clear();
+            Machines.RestoreHealth();
+            Core.Hp = Core.MaxHp;
+            Waves.RetryCurrentWave();
+            Paused = false;
+            Status = GameStatus.Playing;
+            return true;
+        }
+
+        /// <summary>Would a turret of this kind standing on <paramref name="cell"/> reach the road the enemies walk?
+        /// True when its range touches any tile of any gate's route - and when there is no route to reach, since then
+        /// there is nothing to warn about.</summary>
+        public bool TurretReachesEnemies(Int2 cell, BuildKind kind)
+        {
+            if (!Content.IsTurret(kind)) return true;
+
+            if (_reachTick != TickCount)
+            {
+                _reachTick = TickCount;
+                _reachRoute.Clear();
+                for (int s = 0; s < Map.SpawnPoints.Length; s++)
+                {
+                    TraceEnemyRoute(s, _reachScratch);
+                    _reachRoute.AddRange(_reachScratch);
+                }
+            }
+
+            if (_reachRoute.Count == 0) return true;
+
+            float range = Content.Turret(kind).Range;
+            float reach = range * range;
+            for (int i = 0; i < _reachRoute.Count; i++)
+            {
+                float dx = _reachRoute[i].X - cell.X;
+                float dy = _reachRoute[i].Y - cell.Y;
+                if (dx * dx + dy * dy <= reach) return true;
+            }
+
+            return false;
+        }
 
         /// <summary>Would a placement of this kind be allowed here, aimed this way? The facing is the
         /// ghost's, because for a cutter it is what decides which tile the machine's second half needs.</summary>

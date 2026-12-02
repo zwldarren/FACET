@@ -67,8 +67,8 @@ namespace Facet.Game
         public const float BarGap = 3f;
 
         /// <summary>Keys the shipped table puts on the bar - <see cref="BuildKind.Belt"/> to
-        /// <see cref="BuildKind.Sink"/> less the two kinds retired from play (<see cref="BuildCatalog.Retired"/>:
-        /// the drill and the wall), since a belt on ore mines it. A table that grows past it widens the bar
+        /// <see cref="BuildKind.Sink"/> less retired kinds (<see cref="BuildCatalog.Retired"/>:
+        /// the wall). A table that grows past it widens the bar
         /// through <see cref="BarWidthFor"/> rather than laying keys over the card's edge.</summary>
         public const int BarTiles = 9;
 

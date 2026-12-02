@@ -164,10 +164,8 @@ namespace Facet.Game
                 case BehaviorKind.Stacker: Stacker(); break;
                 case BehaviorKind.Pipe: Pipe(); break;
                 case BehaviorKind.Splitter: Splitter(); break;
-                case BehaviorKind.Sorter: Sorter(); break;
                 case BehaviorKind.Turret: Turret(); break;
                 case BehaviorKind.Sink: Sink(); break;
-                case BehaviorKind.Drill: Drill(); break;
                 default: Block(); break;   // the retired wall, or a behaviour with no picture yet
             }
 
@@ -192,17 +190,33 @@ namespace Facet.Game
             Add(Arrow(0.22f, 0f, 0.20f, 0.38f), _palette.BeltArrow, _palette.BeltArrow, 0f);
         }
 
-        /// <summary>The fork: one body, the blade down its middle, and the two halves it makes either side.</summary>
+        /// <summary>The fork: tall 1x2 two-lane body matching MachineRenderer and MachineDemo - recessed
+        /// lane channels, dividing seam, steel blade in the upper lane, accent IN arrow on the back, and
+        /// two OUT arrows on the front.</summary>
         private void Cutter()
         {
-            Add(Box(-0.82f, -0.38f, 0.82f, 0.38f, 0.11f), BodyColor(BehaviorKind.Cutter),
-                _palette.Outline, BodyOutline);
+            Color body = BodyColor(BehaviorKind.Cutter);
+            Color channel = Color.Lerp(body, _palette.Outline, 0.28f);
 
-            // Light, because a blade in the body's own ink vanishes at this size.
-            Add(Box(-0.80f, -0.05f, 0.80f, 0.05f), _palette.MachineIdle, _palette.Outline, 0.012f);
+            // Tall 1x2 rounded housing (matches East-facing Cutter on the map and in MachineDemo).
+            Add(Box(-0.48f, -0.82f, 0.48f, 0.82f, 0.11f), body, _palette.Outline, BodyOutline);
 
-            Badge(Shape.Of(Quad.Circle, Quad.Circle, Quad.Empty, Quad.Empty), 0.30f, -0.40f, 0.20f);
-            Badge(Shape.Of(Quad.Empty, Quad.Empty, Quad.Square, Quad.Square), 0.30f, 0.40f, -0.20f);
+            // Upper (primary) and lower (displaced) lane channel beds.
+            Add(Box(-0.36f, 0.12f, 0.36f, 0.64f, 0.05f), channel, Color.clear, 0f);
+            Add(Box(-0.36f, -0.64f, 0.36f, -0.12f, 0.05f), channel, Color.clear, 0f);
+
+            // Dividing seam and cross-transfer slot.
+            Add(Box(-0.38f, -0.03f, 0.38f, 0.03f), _palette.Outline, Color.clear, 0f);
+            Add(Box(-0.07f, -0.38f, 0.07f, 0.38f), channel, Color.clear, 0f);
+
+            // Prominent steel blade along the upper (primary) cutting lane.
+            Add(Box(-0.27f, 0.31f, 0.27f, 0.45f), _palette.Outline, Color.clear, 0f);
+            Add(Box(-0.23f, 0.34f, 0.23f, 0.42f), _palette.MachineIdle, Color.clear, 0f);
+
+            // Input arrow on the left (back) and two output arrows on the right (front).
+            Add(Arrow(-0.35f, 0.38f, 0.10f, 0.20f), _palette.HudAccent, _palette.Outline, 0f);
+            Add(Arrow(0.35f, 0.38f, 0.10f, 0.20f), _palette.MachineIdle, _palette.Outline, 0f);
+            Add(Arrow(0.35f, -0.38f, 0.10f, 0.20f), _palette.MachineIdle, _palette.Outline, 0f);
         }
 
         private void Rotator()
@@ -235,43 +249,45 @@ namespace Facet.Game
         {
             Color body = BodyColor(BehaviorKind.Pipe);
 
-            // Two rails over the jumped tile, a collar at each end.
-            Add(Box(-0.86f, 0.12f, 0.86f, 0.25f), body, _palette.Outline, DetailOutline);
-            Add(Box(-0.86f, -0.25f, 0.86f, -0.12f), body, _palette.Outline, DetailOutline);
-            Add(Box(-0.92f, -0.34f, -0.78f, 0.34f), body, _palette.Outline, DetailOutline);
-            Add(Box(0.78f, -0.34f, 0.92f, 0.34f), body, _palette.Outline, DetailOutline);
+            // 3-tile symmetric bridge: left entry bed + IN arrow, middle elevated rails + collars,
+            // right exit bed + OUT arrow (matches MachineRenderer, CursorView, and MachineDemo).
+            Add(Box(-0.92f, -0.30f, -0.34f, 0.30f), _palette.BeltRail, Color.clear, 0f);
+            Add(Box(-0.92f, -0.22f, -0.34f, 0.22f), _palette.Belt, Color.clear, 0f);
+            Add(Arrow(-0.64f, 0f, 0.12f, 0.20f), _palette.HudAccent, Color.clear, 0f);
 
-            Badge(Shape.Full(Quad.Circle), 0.16f, 0f, 0f);
+            Add(Box(0.34f, -0.30f, 0.92f, 0.30f), _palette.BeltRail, Color.clear, 0f);
+            Add(Box(0.34f, -0.22f, 0.92f, 0.22f), _palette.Belt, Color.clear, 0f);
+            Add(Arrow(0.64f, 0f, 0.12f, 0.20f), body, Color.clear, 0f);
+
+            Add(Box(-0.34f, 0.14f, 0.34f, 0.30f), body, _palette.Outline, DetailOutline);
+            Add(Box(-0.34f, -0.30f, 0.34f, -0.14f), body, _palette.Outline, DetailOutline);
+            Add(Box(-0.40f, -0.40f, -0.28f, 0.40f), body, _palette.Outline, DetailOutline);
+            Add(Box(0.28f, -0.40f, 0.40f, 0.40f), body, _palette.Outline, DetailOutline);
         }
 
+        /// <summary>1x2 classic balancer matching MachineRenderer, CursorView, and MachineDemo: tall 2-lane
+        /// housing, dual lane channels linked by a central balance bar + diamond, 2 IN arrows on left,
+        /// and 2 OUT arrows on right.</summary>
         private void Splitter()
         {
             Color body = BodyColor(BehaviorKind.Splitter);
+            Color channel = Color.Lerp(body, _palette.Outline, 0.28f);
 
-            // One hub, four stubs: in on the left, out on the other three sides.
-            Add(Box(-0.78f, -0.11f, -0.22f, 0.11f), body, _palette.Outline, DetailOutline);
-            Add(Box(0.22f, -0.11f, 0.78f, 0.11f), body, _palette.Outline, DetailOutline);
-            Add(Box(-0.11f, 0.22f, 0.11f, 0.78f), body, _palette.Outline, DetailOutline);
-            Add(Box(-0.11f, -0.78f, 0.11f, -0.22f), body, _palette.Outline, DetailOutline);
-            _machineScale = 1.22f;
-            Add(Scaled(ProcMesh.Rounded(ProcMesh.RegularPolygon(4, 0.30f * 1.4143f, 45f), 0.06f)),
-                body, _palette.Outline, BodyOutline);
+            Add(Box(-0.48f, -0.82f, 0.48f, 0.82f, 0.11f), body, _palette.Outline, BodyOutline);
+            Add(Box(-0.36f, 0.14f, 0.36f, 0.64f, 0.05f), channel, Color.clear, 0f);
+            Add(Box(-0.36f, -0.64f, 0.36f, -0.14f, 0.05f), channel, Color.clear, 0f);
+            Add(Box(-0.18f, -0.44f, 0.18f, 0.44f), channel, Color.clear, 0f);
 
-            Add(Arrow(0.48f, 0f, 0.09f, 0.17f), _palette.BeltArrow, _palette.Outline, 0f);
-            Add(Arrow(0f, 0.48f, 0.09f, 0.17f, 90f), _palette.BeltArrow, _palette.Outline, 0f);
-            Add(Arrow(0f, -0.48f, 0.09f, 0.17f, -90f), _palette.BeltArrow, _palette.Outline, 0f);
+            // Central cross-balance bar + diamond hub.
+            Add(Box(-0.07f, -0.42f, 0.07f, 0.42f), _palette.Outline, Color.clear, 0f);
+            Add(Box(-0.04f, -0.40f, 0.04f, 0.40f), _palette.MachineIdle, Color.clear, 0f);
+            Add(ProcMesh.RegularPolygon(4, 0.19f, 0f), _palette.MachineIdle, _palette.Outline, DetailOutline);
 
-            Badge(Shape.Full(Quad.Circle), 0.15f, 0f, 0f);
-        }
-
-        private void Sorter()
-        {
-            _machineScale = 1.22f;
-            Add(Scaled(ProcMesh.Rounded(ProcMesh.RegularPolygon(3, 0.52f), 0.045f)),
-                BodyColor(BehaviorKind.Sorter), _palette.Outline, BodyOutline);
-
-            // The apex faces east, as the map's sorter does.
-            Badge(Shape.Full(Quad.Circle), 0.17f, -0.03f, 0f);
+            // 2 IN arrows on the left (HudAccent) and 2 OUT arrows on the right (MachineIdle).
+            Add(Arrow(-0.35f, 0.38f, 0.10f, 0.20f), _palette.HudAccent, _palette.Outline, 0f);
+            Add(Arrow(-0.35f, -0.38f, 0.10f, 0.20f), _palette.HudAccent, _palette.Outline, 0f);
+            Add(Arrow(0.35f, 0.38f, 0.10f, 0.20f), _palette.MachineIdle, _palette.Outline, 0f);
+            Add(Arrow(0.35f, -0.38f, 0.10f, 0.20f), _palette.MachineIdle, _palette.Outline, 0f);
         }
 
         private void Turret()
@@ -287,31 +303,38 @@ namespace Facet.Game
             Badge(Shape.Full(Quad.Circle), 0.22f, -0.08f, 0f);
         }
 
+        /// <summary>Top-down disposal / shredder pit matching MachineRenderer, MachineDemo, and CursorView:
+        /// rounded dark housing, four inward intake arrows, dark pit with a red hazard rim and bold red X.</summary>
         private void Sink()
         {
             _machineScale = 1.22f;
             Add(Scaled(ProcMesh.Rounded(ProcMesh.RegularPolygon(4, (0.5f - 0.08f) * 1.4143f, 45f), 0.06f)),
                 BodyColor(BehaviorKind.Sink), _palette.Outline, BodyOutline);
 
-            // The pit, with every lane pointing in.
-            Add(Box(-0.25f, -0.25f, 0.25f, 0.25f, 0.05f), _palette.Outline, _palette.Platform,
-                DetailOutline);
+            // Central dark disposal pit with red hazard rim and bold red shredder X.
+            Add(Box(-0.30f, -0.30f, 0.30f, 0.30f, 0.05f), _palette.Outline, _palette.Jam, 0.045f);
+            Add(RotatePts(Box(-0.22f, -0.05f, 0.22f, 0.05f), 45f), _palette.Jam, Color.clear, 0f);
+            Add(RotatePts(Box(-0.22f, -0.05f, 0.22f, 0.05f), -45f), _palette.Jam, Color.clear, 0f);
 
-            Add(Arrow(-0.46f, 0f, 0.12f, 0.22f), _palette.MachineIdle, _palette.Outline, 0f);
-            Add(Arrow(0.46f, 0f, 0.12f, 0.22f, 180f), _palette.MachineIdle, _palette.Outline, 0f);
-            Add(Arrow(0f, 0.46f, 0.12f, 0.22f, -90f), _palette.MachineIdle, _palette.Outline, 0f);
-            Add(Arrow(0f, -0.46f, 0.12f, 0.22f, 90f), _palette.MachineIdle, _palette.Outline, 0f);
+            // Four inward intake arrows.
+            Add(Arrow(-0.48f, 0f, 0.12f, 0.22f), _palette.MachineIdle, _palette.Outline, 0f);
+            Add(Arrow(0.48f, 0f, 0.12f, 0.22f, 180f), _palette.MachineIdle, _palette.Outline, 0f);
+            Add(Arrow(0f, 0.48f, 0.12f, 0.22f, -90f), _palette.MachineIdle, _palette.Outline, 0f);
+            Add(Arrow(0f, -0.48f, 0.12f, 0.22f, 90f), _palette.MachineIdle, _palette.Outline, 0f);
         }
 
-        /// <summary>The drill is retired from the bar, but a map may still stand one: four bars, the hollow frame.</summary>
-        private void Drill()
+        private static Vector2[] RotatePts(Vector2[] pts, float degrees)
         {
-            Color body = BodyColor(BehaviorKind.Drill);
-
-            Add(Box(-0.82f, -0.82f, 0.82f, -0.62f), body, _palette.Outline, DetailOutline);
-            Add(Box(-0.82f, 0.62f, 0.82f, 0.82f), body, _palette.Outline, DetailOutline);
-            Add(Box(-0.82f, -0.62f, -0.62f, 0.62f), body, _palette.Outline, DetailOutline);
-            Add(Box(0.62f, -0.62f, 0.82f, 0.62f), body, _palette.Outline, DetailOutline);
+            float rad = degrees * Mathf.Deg2Rad;
+            float c = Mathf.Cos(rad);
+            float s = Mathf.Sin(rad);
+            var rotated = new Vector2[pts.Length];
+            for (int i = 0; i < pts.Length; i++)
+            {
+                Vector2 p = pts[i];
+                rotated[i] = new Vector2(p.x * c - p.y * s, p.x * s + p.y * c);
+            }
+            return rotated;
         }
 
         /// <summary>A plain inset block: the wall, and the fallback for any behaviour with no figure of its own.</summary>

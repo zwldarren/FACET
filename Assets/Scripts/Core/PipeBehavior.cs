@@ -3,9 +3,11 @@ using System;
 namespace Facet.Core
 {
     /// <summary>
-    /// The crossing piece. Eats anything delivered, carries it for its definition's interval (0.25 s),
-    /// and drops it on the belt two cells ahead in its facing - jumping one tile, belt or bare ground.
-    /// Every shape is accepted and nothing jams; a blocked landing holds the item at the far end.
+    /// The 3-tile crossing bridge. Occupies an entry tile and an exit tile two cells ahead, jumping over
+    /// the middle tile (which may hold any other belt, machine, or terrain). Eats anything delivered into
+    /// the entry tile (except from the jumped middle tile), carries it for its definition's interval (0.25 s),
+    /// and pushes it out the front of the exit tile onto the belt ahead.
+    /// Every shape is accepted and nothing jams; a blocked exit holds the item at the far end.
     /// </summary>
     internal sealed class PipeBehavior : IMachineBehavior
     {
@@ -17,12 +19,10 @@ namespace Facet.Core
 
             if (pipe.Carried.IsEmpty)
             {
-                // Empty pipe: swallow whatever is being delivered, from any side - but never a jammed
-                // item, because this machine carries what it takes to another side, and carrying it would
-                // move it past the segment the player is meant to clear. TryTakeInput asks the diet, the
-                // jam flag and the take as one question, so a refusal commits nothing: scanning and then
-                // taking separately is how an item ends up on the belt *and* inside the pipe at once.
-                if (MachineDelivery.TryTakeInput(ctx.Belts, cell, in def, out Shape shape))
+                // Empty pipe: swallow whatever is being delivered into the entry tile from any side
+                // except the jumped middle tile (pipe.Direction).
+                if (MachineDelivery.TryTakeInput(ctx.Belts, cell, in def, out Shape shape,
+                        excludedSide: pipe.Direction))
                 {
                     pipe.Carried = shape;
                     pipe.Cooldown = def.Interval;
@@ -39,15 +39,12 @@ namespace Facet.Core
                 return;
             }
 
-            // Land on the belt two cells ahead. The landing is the pipe's whole wiring: a belt there carries
-            // the piece on, and its being busy is backpressure the segment itself reports. A landing cell that
-            // is not a belt at all is the one wait that never ends by itself - that is the mis-wiring.
-            // It lands travelling the way the pipe faces, so a landing belt that turns carries it round.
-            Int2 landing = MachineReading.PipeLanding(cell, pipe.Direction);
-            bool landed = ctx.Belts.TrySpawnItem(landing, pipe.Carried, pipe.Direction);
+            // Push out the front of the exit tile (cell + 2*dir) onto the belt directly ahead (cell + 3*dir).
+            Int2 exitTile = cell + pipe.Direction.Offset() * 2;
+            bool landed = MachineDelivery.TryPushOutSide(ctx.Belts, exitTile, pipe.Direction, pipe.Carried);
             if (landed) pipe.Carried = Shape.None;
 
-            MachineClock.Waiting(ref pipe, waiting: !landed && !ctx.Belts.Has(landing));
+            MachineClock.Waiting(ref pipe, waiting: !landed && !MachineDelivery.IsOutput(ctx.Belts, exitTile, pipe.Direction));
         }
     }
 }

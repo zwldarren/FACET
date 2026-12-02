@@ -222,17 +222,17 @@ namespace Facet.Tests
         }
 
         [Test]
-        public void TheCutterGhost_DrawsItsFork_WhereADrillGhostDrawsNone()
+        public void TheCutterGhost_DrawsItsFork_WhereARotatorGhostDrawsNone()
         {
             // The ghost is where the aim is chosen, so the fork is drawn there too: a ghost flowing north reads
             // "two tiles wide, the cut is here, both lanes leave that way" before the click rather than after. A
-            // drill's ghost shows the same body, border and facing chevron and nothing else, so the mesh
-            // difference is the cutter's own second tile, a body on each of them, its blade and its two chevrons.
+            // rotator's ghost shows one tile's body, border and facing chevron, so the mesh difference is the
+            // cutter's own second tile, a body on each of them, its blade and its two chevrons.
             var cell = new Int2(0, 1);
             int cutter = GhostVertices(BuildKind.Cutter, cell);
-            int drill = GhostVertices(BuildKind.Drill, cell);
+            int rotator = GhostVertices(BuildKind.Rotator, cell);
 
-            Assert.Greater(cutter, drill, "the ghost's fork is geometry a drill's ghost lacks");
+            Assert.Greater(cutter, rotator, "the ghost's fork is geometry a one-tile ghost lacks");
         }
 
         [Test]
@@ -241,24 +241,22 @@ namespace Facet.Tests
             // A blueprint used to be one accent wash per ghost, which said "something goes here" for every
             // cell alike - a line of identical squares never told the player whether this one wanted a belt or
             // a gun. So each ghost now wears its building's own figure, and the differences below are the ones
-            // the player reads the answer off: a drill is hollow (the ore under it is its identity), a turret
-            // is a body with a gun and a ring, a belt is one tile of bed, a cutter is a fork over two tiles.
+            // the player reads the answer off: a rotator is a single tile's body, a turret is a body with a gun
+            // and a ring, a belt is one tile of bed, a cutter is a fork over two tiles.
             var cell = new Int2(4, 2);
             Vector2 centre = new Vector2(cell.X + 0.5f, cell.Y + 0.5f);
 
-            GhostFigure drill = GhostFigureOf(BuildKind.Drill, cell, Dir.West);
+            GhostFigure rotator = GhostFigureOf(BuildKind.Rotator, cell, Dir.West);
             GhostFigure belt = GhostFigureOf(BuildKind.Belt, cell, Dir.East);
             GhostFigure turret = GhostFigureOf(BuildKind.Turret, cell, Dir.North);
             GhostFigure cutter = GhostFigureOf(BuildKind.Cutter, cell, Dir.East);
 
-            Assert.Greater(drill.Points.Length, 0, "the drill's ghost is drawn");
+            Assert.Greater(rotator.Points.Length, 0, "the rotator's ghost is drawn");
             Assert.Greater(belt.Points.Length, 0, "the belt's ghost is drawn");
             Assert.Greater(turret.Points.Length, 0, "the turret's ghost is drawn");
             Assert.Greater(cutter.Points.Length, 0, "the cutter's ghost is drawn");
 
-            Assert.IsFalse(drill.Covers(centre),
-                "a drill's ghost is the hollow frame the machine stands in, " +
-                "so the ore patch under it stays its identity");
+            Assert.IsTrue(rotator.Covers(centre), "a rotator's ghost is a body on its tile");
             Assert.IsTrue(belt.Covers(centre), "a belt's ghost is a bed, and a bed covers its tile's middle");
             Assert.IsTrue(turret.Covers(centre), "a turret's ghost is a body on its tile");
 
@@ -269,7 +267,7 @@ namespace Facet.Tests
             Int2 laneCell = cell + MachineFootprint.LaneOf(Dir.East).Offset();
             var laneCentre = new Vector2(laneCell.X + 0.5f, laneCell.Y + 0.5f);
             Assert.IsTrue(cutter.Covers(laneCentre), "a cutter's fork covers the second tile it stands on");
-            Assert.IsFalse(drill.Covers(laneCentre), "and a drill's frame stays on its own tile");
+            Assert.IsFalse(rotator.Covers(laneCentre), "and a rotator's body stays on its own tile");
         }
 
         [Test]
@@ -278,7 +276,7 @@ namespace Facet.Tests
             // A blueprint is a plan for a cell that is still empty, so the plan has to lose every pixel it
             // shares with something already built: where the player has laid a belt, the belt's direction arrow
             // is the answer they need next, and a ghost painted over it hides that answer. It must still win
-            // over the ground and the vein it is drawn on, or a drill's ghost would disappear under the ore
+            // over the ground and the vein it is drawn on, or a belt's ghost would disappear under the ore
             // patch that is its whole identity. The off-screen arrow is the other case - not a tile at all -
             // and goes in front of everything on the map; it only ever draws in a frame where the blueprint
             // does not, so one view can carry both planes. More negative z is closer to the camera.
@@ -311,17 +309,17 @@ namespace Facet.Tests
         [Test]
         public void ABeltGhostDockingIntoAMachine_DrawsOneLaneIn_AndNotACross()
         {
-            // The join between a line and the machine it feeds is one lane: the cell in front of the drill is
-            // fed across the edge the drill stands on, so it owes a lane in from that side and its exit lane
+            // The join between a line and the machine it feeds is one lane: the cell in front of the rotator is
+            // fed across the edge the rotator stands on, so it owes a lane in from that side and its exit lane
             // out the other - a run docking into the frame. Every side of that cell used to be asked "is this
             // tile a machine's front?", which the front tile answers yes to from all four, so the joint grew a
             // lane in from every side at once and read as a cross standing on the track. The two sides nothing
             // arrives on are what tells the two drawings apart.
-            var drill = new Int2(5, 2);
-            var joint = drill + Dir.West.Offset();          // the cell in front of the drill
+            var rotator = new Int2(5, 2);
+            var joint = rotator + Dir.West.Offset();          // the cell in front of the rotator
             GhostFigure figure = BlueprintOf(joint, new[]
             {
-                new TutorialGhost(BuildKind.Drill, drill, Dir.West),
+                new TutorialGhost(BuildKind.Rotator, rotator, Dir.West),
                 new TutorialGhost(BuildKind.Belt, joint, Dir.West),
                 new TutorialGhost(BuildKind.Belt, joint + Dir.West.Offset(), Dir.West),
             });
@@ -329,7 +327,7 @@ namespace Facet.Tests
             var middle = new Vector2(joint.X + 0.5f, joint.Y + 0.5f);
             Assert.IsTrue(figure.Covers(middle), "the joint is a belt cell, so it draws its bed");
             Assert.IsTrue(figure.Covers(middle + new Vector2(0.35f, 0f)),
-                "a lane runs in from the drill's side, so the run docks into the machine");
+                "a lane runs in from the rotator's side, so the run docks into the machine");
             Assert.IsTrue(figure.Covers(middle + new Vector2(-0.35f, 0f)),
                 "and the belt's own exit lane runs on out the other side");
 
@@ -355,7 +353,7 @@ namespace Facet.Tests
         /// </summary>
         private GhostFigure BlueprintOf(Int2 target, TutorialGhost[] ghosts)
         {
-            var line = new TutorialTask(TutorialStep.PlaceDrill, "a blueprint", target,
+            var line = new TutorialTask(TutorialStep.BankShape, "a blueprint", target,
                 new BuildKind[0], false, null, ghosts);
             var script = new TutorialScript(new[] { BuildKind.Belt }, new[] { line });
 

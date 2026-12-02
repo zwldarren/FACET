@@ -80,8 +80,6 @@ namespace Facet.Game
         private Vector2[] _operatorBody;
         private Vector2[] _turretBody;
         private Vector2[] _splitterHub;
-        private Vector2[] _sorterBody;
-        private Vector2[] _sorterTurned;
         private Vector2[] _wallBody;
         private Vector2[] _sinkBody;
         private Vector2[] _sinkHole;
@@ -91,8 +89,6 @@ namespace Facet.Game
         private Vector2[][] _cutterBodies;
 
         private readonly Vector2[] _barrel = new Vector2[4];
-        private readonly Vector2[] _bracket = new Vector2[4];
-        private readonly Rect[] _frameBars = new Rect[4];
 
         /// <summary>The renderer this view draws through, and the plane its last frame was put on. One mesh on
         /// one object, but it draws two kinds of thing on different planes: see <see cref="PlaceOn"/>.</summary>
@@ -161,8 +157,6 @@ namespace Facet.Game
             _turretBody = ProcMesh.Rounded(ProcMesh.RegularPolygon(8, look.TurretRadius), corner);
             _splitterHub = ProcMesh.Rounded(
                 ProcMesh.RegularPolygon(4, look.SplitterHubHalfSize * 1.4143f, 45f), corner);
-            _sorterBody = ProcMesh.Rounded(ProcMesh.RegularPolygon(3, look.SorterRadius), corner * 0.75f);
-            _sorterTurned = new Vector2[_sorterBody.Length];
             _wallBody = ProcMesh.Rounded(
                 ProcMesh.RegularPolygon(4, (0.5f - look.WallInset) * 1.4143f, 45f), corner);
             _sinkBody = ProcMesh.Rounded(
@@ -312,10 +306,6 @@ namespace Facet.Game
 
             switch (machine.Behavior)
             {
-                case BehaviorKind.Drill:
-                    AppendDrillGhost(ghost.Cell, ghost.Direction, body, edge);
-                    break;
-
                 case BehaviorKind.Cutter:
                     AppendCutterGhost(ghost.Cell, ghost.Direction, body, edge);
                     break;
@@ -328,12 +318,8 @@ namespace Facet.Game
                     AppendPipeGhost(ghost.Cell, ghost.Direction, body);
                     break;
 
-                case BehaviorKind.Sorter:
-                    AppendSorterGhost(ghost.Cell, ghost.Direction, body, edge);
-                    break;
-
                 case BehaviorKind.Splitter:
-                    AppendShape(_splitterHub, CellCentre(ghost.Cell), body, edge);
+                    AppendSplitterGhost(ghost.Cell, ghost.Direction, body, edge);
                     break;
 
                 case BehaviorKind.Sink:
@@ -408,7 +394,7 @@ namespace Facet.Game
         /// <paramref name="side"/>? A belt that points at the cell feeds it; a machine feeds the tiles its own
         /// fronts are on, and a cutter's two fronts sit on both of its tiles.
         ///
-        /// The answer has to name both who pushes and over which edge, or the belt cell in front of a drill
+        /// The answer has to name both who pushes and over which edge, or the belt cell in front of a machine
         /// grows a lane in from all four sides at once.</summary>
         private static bool Feeds(TutorialGhost[] ghosts, Int2 cell, Dir side)
         {
@@ -422,7 +408,7 @@ namespace Facet.Game
                 // A piece that does not push toward this cell feeds none of its sides, however close it is.
                 if (other.Direction != into) continue;
 
-                if (other.Cell == from) return true;     // a belt, a drill, an operator, the cutter's own tile
+                if (other.Cell == from) return true;     // a belt, an operator, or the cutter's own tile
 
                 // A cutter's second front sits on the lane tile beside it and pushes the same way, so the
                 // displaced half arrives across the lane tile's own edge - one tile over from the machine.
@@ -433,37 +419,8 @@ namespace Facet.Game
             return false;
         }
 
-        /// <summary>A drill's ghost: the same hollow frame the machine stands in, so the ore under it stays the
-        /// identity, plus its outlet chevron at the offset the real drill wears one. Each bar carries the rim,
-        /// which a placed drill's bars do not: it is how the one machine with no body says "this is the plan".</summary>
-        private void AppendDrillGhost(Int2 cell, Dir direction, Color body, Color edge)
-        {
-            Palette.MachineLook look = Colors.Machines;
-
-            MachineRenderer.FrameBars(new Vector2(cell.X, cell.Y), look, _frameBars);
-            for (int i = 0; i < _frameBars.Length; i++)
-            {
-                Rect bar = _frameBars[i];
-                AppendBracket(bar, body, edge);
-            }
-
-            AppendMachineChevron(cell, direction);
-        }
-
-        /// <summary>An outlined quad, because <see cref="AppendRect"/> cannot wear a rim and the drill's frame
-        /// needs one.</summary>
-        private void AppendBracket(Rect bar, Color body, Color edge)
-        {
-            _bracket[0] = new Vector2(bar.xMin, bar.yMin);
-            _bracket[1] = new Vector2(bar.xMax, bar.yMin);
-            _bracket[2] = new Vector2(bar.xMax, bar.yMax);
-            _bracket[3] = new Vector2(bar.xMin, bar.yMax);
-
-            AppendPolygon(_bracket, Vector2.zero, body, edge, OutlineWidth);
-        }
-
-        /// <summary>The renderer's own two-tile fork, the blade down the lane the belt feeds, and a chevron in
-        /// each lane it forks into - the fork's silhouette already says which way the machine is turned.</summary>
+        /// <summary>The renderer's own two-tile fork, the blade down the lane the belt feeds, an input arrow at
+        /// the back, and an exit chevron in each lane it forks into - so input and both outputs read at a glance.</summary>
         private void AppendCutterGhost(Int2 cell, Dir facing, Color body, Color edge)
         {
             AppendShape(CutterBodyFor(facing), CellCentre(cell), body, edge);
@@ -473,11 +430,17 @@ namespace Facet.Game
             Int2 laneCell = cell + MachineFootprint.LaneOf(facing).Offset();
             Vector2 laneMiddle = CellCentre(laneCell);
 
-            AppendLane(middle - flow * 0.5f, middle + flow * 0.5f, OutlineWidth * 0.5f, edge);
+            // Prominent blade down the primary lane.
+            AppendLane(middle - flow * 0.24f, middle + flow * 0.24f, OutlineWidth * 0.7f, edge);
 
             Palette.CursorLook look = Colors.Cursor;
-            AppendChevron(middle, facing, look.ChevronBack, look.ChevronHalfWidth, look.ChevronLength, edge);
-            AppendChevron(laneMiddle, facing, look.ChevronBack, look.ChevronHalfWidth, look.ChevronLength, edge);
+            // Input chevron at the back of the primary lane (pointing in), plus two output chevrons at the front.
+            AppendChevron(middle - flow * 0.36f, facing,
+                look.ChevronBack * 0.85f, look.ChevronHalfWidth, look.ChevronLength, edge);
+            AppendChevron(middle + flow * 0.36f, facing,
+                look.ChevronBack * 0.85f, look.ChevronHalfWidth, look.ChevronLength, edge);
+            AppendChevron(laneMiddle + flow * 0.36f, facing,
+                look.ChevronBack * 0.85f, look.ChevronHalfWidth, look.ChevronLength, edge);
         }
 
         /// <summary>A turret's ghost: the octagon, the barrel at its rest facing - the same readout a placed gun
@@ -507,8 +470,8 @@ namespace Facet.Game
                 AppendRangeRing(centre, World.Content.Turret(kind).Range, WithAlpha(Colors.RangeRing, GhostRingAlpha));
         }
 
-        /// <summary>A pipe's ghost, the placed pipe's figure: a belt ghost's bed on its own tile, then the two
-        /// rails across the jumped tile with a collar on each edge, so what it crosses sits in the middle.</summary>
+        /// <summary>A pipe's ghost, matching the placed 3-tile bridge: entry bed on tile 0, elevated twin
+        /// rails with collars across the jumped middle tile, and exit bed on tile 2.</summary>
         private void AppendPipeGhost(Int2 cell, Dir direction, Color body)
         {
             Palette.MachineLook look = Colors.Machines;
@@ -518,33 +481,56 @@ namespace Facet.Game
 
             Vector2 entry = centre - forward * 0.5f;
             Vector2 rise = centre + forward * 0.5f;
-            Vector2 landing = centre + forward * 1.5f;
+            Vector2 drop = centre + forward * 1.5f;
+            Vector2 exit = centre + forward * 2.5f;
+            Vector2 exitCentre = centre + forward * 2f;
 
             Palette.BeltLook bed = Colors.Belts;
             float rail = Mathf.Max(0f, bed.RailWidth);
-            if (rail > 0f) AppendLane(entry, rise, bed.HalfWidth + rail, WithAlpha(PlanInk, GhostRailAlpha));
+            if (rail > 0f)
+            {
+                AppendLane(entry, rise, bed.HalfWidth + rail, WithAlpha(PlanInk, GhostRailAlpha));
+                AppendLane(drop, exit, bed.HalfWidth + rail, WithAlpha(PlanInk, GhostRailAlpha));
+            }
             AppendLane(entry, rise, bed.HalfWidth, WithAlpha(PlanInk, GhostBeltAlpha));
+            AppendLane(drop, exit, bed.HalfWidth, WithAlpha(PlanInk, GhostBeltAlpha));
 
-            AppendLane(rise + right * look.PipeRailOffset, landing + right * look.PipeRailOffset,
+            AppendLane(rise + right * look.PipeRailOffset, drop + right * look.PipeRailOffset,
                 look.PipeRailWidth, body);
-            AppendLane(rise - right * look.PipeRailOffset, landing - right * look.PipeRailOffset,
+            AppendLane(rise - right * look.PipeRailOffset, drop - right * look.PipeRailOffset,
                 look.PipeRailWidth, body);
 
             float ct = look.PipeCollarThickness;
             float cw = look.PipeCollarHalfWidth;
             AppendLane(rise + right * cw, rise - right * cw, ct, body);
-            AppendLane(landing + right * cw, landing - right * cw, ct, body);
+            AppendLane(drop + right * cw, drop - right * cw, ct, body);
 
             AppendChevron(centre, direction, look.ChevronBack, look.ChevronHalfWidth, look.ChevronLength, Rim());
+            AppendChevron(exitCentre, direction, look.ChevronBack, look.ChevronHalfWidth, look.ChevronLength, Rim());
         }
 
-        /// <summary>A sorter's ghost: the triangle turned so its apex points out the exit side - the machine's
-        /// facing readout, which is why a placed sorter wears no chevron either.</summary>
-        private void AppendSorterGhost(Int2 cell, Dir direction, Color body, Color edge)
+        /// <summary>1x2 across-the-flow balancer ghost matching MachineRenderer and CursorView.</summary>
+        private void AppendSplitterGhost(Int2 cell, Dir direction, Color body, Color edge)
         {
-            Rotated(_sorterBody, _sorterTurned, FacingAngle(direction));
+            Palette.MachineLook look = Colors.Machines;
+            Vector2 centre = CellCentre(cell);
+            Dir lane = MachineFootprint.LaneOf(direction);
+            Vector2 laneCentre = CellCentre(cell + lane.Offset());
+            Vector2 forward = ToVector(direction);
+            Vector2 midBetween = (centre + laneCentre) * 0.5f;
 
-            AppendShape(_sorterTurned, CellCentre(cell), body, edge);
+            AppendShape(_cutterBodies[(int)direction], centre, body, edge);
+            AppendLane(centre, laneCentre, OutlineWidth * 0.55f, edge);
+            AppendShape(ProcMesh.RegularPolygon(4, 0.14f, 0f), midBetween, edge, edge);
+
+            AppendChevron(centre - forward * 0.34f, direction,
+                look.ChevronBack * 0.82f, look.ChevronHalfWidth, look.ChevronLength, edge);
+            AppendChevron(laneCentre - forward * 0.34f, direction,
+                look.ChevronBack * 0.82f, look.ChevronHalfWidth, look.ChevronLength, edge);
+            AppendChevron(centre + forward * 0.34f, direction,
+                look.ChevronBack * 0.82f, look.ChevronHalfWidth, look.ChevronLength, edge);
+            AppendChevron(laneCentre + forward * 0.34f, direction,
+                look.ChevronBack * 0.82f, look.ChevronHalfWidth, look.ChevronLength, edge);
         }
 
         /// <summary>A sink's ghost: the block, the pit and a chevron on every side pointing in - everything goes
@@ -556,6 +542,11 @@ namespace Facet.Game
 
             AppendShape(_sinkBody, centre, body, edge);
             AppendShape(_sinkHole, centre, Ink(Colors.Outline, GhostEdgeAlpha), edge);
+
+            float arm = look.SinkHoleHalfSize * 0.62f;
+            float stroke = OutlineWidth * 0.65f;
+            AppendLane(centre + new Vector2(-arm, -arm), centre + new Vector2(arm, arm), stroke, edge);
+            AppendLane(centre + new Vector2(-arm, arm), centre + new Vector2(arm, -arm), stroke, edge);
 
             for (int i = 0; i < Sides.Length; i++)
             {
@@ -632,8 +623,17 @@ namespace Facet.Game
             }
 
             for (int i = 0; i < task.Ghost.Length; i++)
-                if (World.TileGrid.Get(task.Ghost[i].Cell) == TileKind.Empty)
-                    AppendGlowCell(task.Ghost[i].Cell, fill, ring);
+            {
+                TutorialGhost g = task.Ghost[i];
+                if (World.TileGrid.Get(g.Cell) == TileKind.Empty)
+                    AppendGlowCell(g.Cell, fill, ring);
+                if (g.Build == BuildKind.Cutter)
+                {
+                    Int2 second = g.Cell + MachineFootprint.LaneOf(g.Direction).Offset();
+                    if (World.TileGrid.InBounds(second) && World.TileGrid.Get(second) == TileKind.Empty)
+                        AppendGlowCell(second, fill, ring);
+                }
+            }
         }
 
         /// <summary>One cell's press target: a wash the ground reads through and an inset ring, both inside the

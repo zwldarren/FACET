@@ -4,9 +4,8 @@ using NUnit.Framework;
 namespace Facet.Tests
 {
     /// <summary>
-    /// A belt laid on ore mines it (<see cref="BeltMining"/>): the drill's job without the drill, so the first
-    /// coin is one building and one drag away. And the two kinds it retires - the drill and the wall - are off
-    /// the bar but still in the rules.
+    /// A belt laid on ore mines it (<see cref="BeltMining"/>), so the first coin is one building and one drag
+    /// away. And the wall is retired off the bar while remaining in the rules.
     /// </summary>
     public class BeltMiningTests
     {
@@ -17,7 +16,7 @@ namespace Facet.Tests
                 new Int2[0], new WaveDefinition[0], coreCell: new Int2(8, 4)), new SimConfig());
 
         [Test]
-        public void ABeltOnOre_MinesAShapeOntoItself_AtTheDrillsRate()
+        public void ABeltOnOre_MinesAShapeOntoItself_AtOnePerSecond()
         {
             SimWorld world = World();
             Sim.LayRun(world, new Int2(20, 5), Dir.East, 1);    // on the vein, pointing away from the Core
@@ -25,23 +24,23 @@ namespace Facet.Tests
             Sim.Tick(world, 1);
             Assert.AreEqual(Sim.Circle, Sim.ShapeAt(world, new Int2(20, 5)), "a circle is mined at once");
 
-            float interval = world.Content.Machine(BuildKind.Drill).Interval;
+            const float interval = 1f;
             Sim.LayRun(world, new Int2(21, 5), Dir.East, 4);
             Sim.Tick(world, (int)(10 * SimConfig.TickRate));
             int items = Sim.ItemsIn(world).Count;
-            Assert.LessOrEqual(items, (int)(10f / interval) + 1, "no faster than a drill on that tile");
+            Assert.LessOrEqual(items, (int)(10f / interval) + 1, "no faster than one per second on that tile");
             Assert.Greater(items, 1, "and it keeps mining");
         }
 
         [Test]
-        public void ABeltDraggedFromTheOreIntoTheCore_BanksCoins_WithNoDrill()
+        public void ABeltDraggedFromTheOreIntoTheCore_BanksCoins()
         {
             SimWorld world = World();
             Sim.LayRun(world, new Int2(20, 5), Dir.West, 9);    // (20,5) .. (12,5), into the Core's east side
 
             Sim.Tick(world, (int)(20 * SimConfig.TickRate));
             Assert.Greater(world.Economy.TotalBanked, 5, "the line is a money line on its own");
-            Assert.AreEqual(0, world.Machines.CountOf(BuildKind.Drill));
+            Assert.AreEqual(0, world.Machines.Occupied.Count, "no machines needed");
         }
 
         [Test]
@@ -66,14 +65,12 @@ namespace Facet.Tests
         }
 
         [Test]
-        public void TheDrillAndTheWall_AreOffTheBar_ButStillPlaceable()
+        public void TheWall_IsOffTheBar_ButStillPlaceable()
         {
             SimWorld world = World();
-            Assert.IsFalse(world.IsUnlocked(BuildKind.Drill), "no drill key");
             Assert.IsFalse(world.IsUnlocked(BuildKind.Wall), "no wall key");
             Assert.IsTrue(world.IsUnlocked(BuildKind.Belt));
 
-            Sim.Place(world, BuildKind.Drill, new Int2(20, 5), Dir.West);
             Sim.Place(world, BuildKind.Wall, new Int2(25, 9), Dir.North);
         }
 

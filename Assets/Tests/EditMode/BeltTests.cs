@@ -367,7 +367,7 @@ namespace Facet.Tests
         {
             // A drag up the map has to leave the press cell *up*: the first leg is the axis the drag ran further
             // along, so the sideways step lands at the far end. Always stepping in X first made every run come out
-            // sideways whatever the player dragged - and a run drawn north out of a drill landed one tile east of it.
+            // sideways whatever the player dragged.
             SimWorld world = Sim.NewWorld(16, 12);
             Sim.Drag(world, new Int2(1, 1), new Int2(4, 8));
 
@@ -385,50 +385,13 @@ namespace Facet.Tests
         }
 
         [Test]
-        public void DragOutOfADrill_PointsTheDrillAtTheRun_SoAVerticalLineIsFed()
-        {
-            // The reported bug, as a test: a drill placed by a plain click keeps the ghost's default facing
-            // (east), so a belt dragged north out of it was never mined into, and the run looked like the
-            // mistake while the drill's facing was the cause. A run leaving a drill's own cell can only be that
-            // drill's output, so the drill turns to face it. The map is this test's own - the drag is on trial.
-            const int Dragged = 4;                          // cells the run leaves the drill for
-            var drill = new Int2(4, 2);
-            var map = new MapDefinition("drill run", 16, 12, Sim.TestShapes,
-                new[] { new ShapePatch(drill, 1, 1, Quad.Circle) }, new Int2[0], new WaveDefinition[0]);
-            var world = new SimWorld(map, new SimConfig());
-
-            for (int i = 0; i < Dragged; i++)
-            {
-                var next = new Int2(drill.X, drill.Y + i + 1);
-                Assert.AreEqual(TerrainKind.Ground, world.Terrain.KindAt(next),
-                    "the run needs plain ground north of the vein: " + next);
-                Assert.IsFalse(world.Terrain.HasOre(next), "and not more of the vein: " + next);
-            }
-
-            var head = new Int2(drill.X, drill.Y + 1);       // the first cell off the patch
-
-            world.Tick(Gesture.Aim(drill, BuildKind.Drill));
-            world.Tick(Gesture.Release(drill, BuildKind.Drill));
-            Assert.AreEqual(Dir.East, Sim.MachineAt(world, drill).Direction, "a click keeps the ghost's facing");
-
-            Sim.Drag(world, drill, new Int2(drill.X, drill.Y + Dragged));
-
-            Assert.AreEqual(Dir.North, Sim.MachineAt(world, drill).Direction, "the drill follows the run");
-            Assert.AreEqual(Dir.North, Sim.DirAt(world, head), "and the run leaves it northwards");
-
-            Sim.Tick(world, 120);
-            Assert.Greater(Sim.ItemCount(world), 0, "so the shape it mines reaches the belt at last");
-        }
-
-        [Test]
         public void DragOutOfAStacker_LeavesItsFacingAlone()
         {
             // A stacker has no facing to point: its outlets are every belt pointing away from it, read fresh
             // each tick, so a run dragged out of one wires itself up - the belt leaving southwards is an
-            // outlet the moment it exists - and the machine keeps the facing it was placed with. (The drill
-            // is the other case, above: its facing *is* its output, so a run leaving it turns it. A cutter is
-            // a third: its facing is the way the line runs through it, not the exit a piece takes, so a drag
-            // leaves it alone too.)
+            // outlet the moment it exists - and the machine keeps the facing it was placed with. (A cutter's
+            // facing is the way the line runs through it, not the exit a piece takes, so a drag leaves it
+            // alone too.)
             SimWorld world = Sim.NewWorld(16, 12);
             var stacker = new Int2(2, 8);
 
@@ -659,25 +622,23 @@ namespace Facet.Tests
         public void ADragKeepsBuildingWhatThePressStarted_WhenTheSelectionChanges()
         {
             // The press decides, so the gesture cannot be re-purposed under the player's hand. Before, aiming a
-            // drill at a patch and tapping the belt key mid-drag turned the held button into "lay a belt run from
-            // the press cell" - which would pave the very cell the drill was aimed at. Ghost and outcome agree.
+            // machine at a cell and tapping the belt key mid-drag turned the held button into "lay a belt run from
+            // the press cell" - which would pave the very cell the machine was aimed at. Ghost and outcome agree.
             SimWorld world = Sim.NewWorld(20, 12);
-            var ore = new Int2(3, 9);
-            world.Terrain.SetOre(ore, Quad.Circle);
+            var cell = new Int2(3, 9);
 
-            world.Tick(Gesture.Aim(ore, BuildKind.Drill));
-            Assert.AreEqual(BuildKind.Drill, world.SelectedKind, "the press takes the selection");
+            world.Tick(Gesture.Aim(cell, BuildKind.Rotator));
+            Assert.AreEqual(BuildKind.Rotator, world.SelectedKind, "the press takes the selection");
 
             world.Tick(Gesture.Aim(new Int2(8, 9), BuildKind.Belt));
-            Assert.AreEqual(BuildKind.Drill, world.SelectedKind, "which then waits for the next gesture");
+            Assert.AreEqual(BuildKind.Rotator, world.SelectedKind, "which then waits for the next gesture");
             Assert.IsFalse(world.Belts.Has(new Int2(4, 9)), "the drag did not become a belt run");
-            Assert.IsFalse(world.Belts.Has(ore), "and the cell it was aimed at is still ore");
+            Assert.IsFalse(world.Belts.Has(cell), "and the cell it was aimed at is still clear");
 
             world.Tick(Gesture.Release(new Int2(8, 9), BuildKind.Belt));
 
-            Assert.IsTrue(world.Machines.Has(ore), "the drill landed where the press was");
-            Assert.AreEqual(Dir.East, Sim.MachineAt(world, ore).Direction, "aimed by the drag");
-            Assert.AreEqual(Quad.Circle, world.Terrain.OreAt(ore), "on the ore, which is untouched");
+            Assert.IsTrue(world.Machines.Has(cell), "the rotator landed where the press was");
+            Assert.AreEqual(Dir.East, Sim.MachineAt(world, cell).Direction, "aimed by the drag");
 
             world.Tick(new InputCommand(cursorCell: new Int2(8, 9), selected: BuildKind.Belt));
             Assert.AreEqual(BuildKind.Belt, world.SelectedKind, "and the next gesture gets the new selection");

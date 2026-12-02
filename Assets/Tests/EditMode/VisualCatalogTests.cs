@@ -175,7 +175,7 @@ namespace Facet.Tests
             Assert.AreSame(cutter, machines.For(BuildKind.Cutter));
             Assert.IsNull(machines.For(BuildKind.Rotator),
                 "the second operator is the same body as the first and needs no entry of its own");
-            Assert.IsNull(machines.For(BuildKind.Drill));
+            Assert.IsNull(machines.For(BuildKind.Turret));
 
             Assert.AreSame(square, shapes.For(Quad.Square));
             Assert.IsNull(shapes.For(Quad.Circle));

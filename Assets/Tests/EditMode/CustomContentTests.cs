@@ -147,28 +147,6 @@ namespace Facet.Tests
             Assert.IsTrue(Sim.NewWorld(20, 12).Economy.CanAfford(BuildKind.Turret));
         }
 
-        [Test]
-        public void ASorter_FiltersWhateverItsDefinitionNames()
-        {
-            // Mirror the shipped sorter: route half-circles out the facing side instead of anything with a
-            // circle in it. Same behaviour, same code path, opposite machine - a row, not a class.
-            MachineDef mirrored = SorterRouting(ShapeFilter.Is(Sim.TopHalfCircle));
-            SimWorld world = new SimWorld(Sim.TestMap(20, 12), new SimConfig(), Rewrite(machine: mirrored));
-
-            Sim.LayRun(world, new Int2(3, 2), Dir.East, 1);       // input
-            Sim.Place(world, BuildKind.Sorter, new Int2(4, 2), Dir.East);
-            Sim.LayRun(world, new Int2(5, 2), Dir.East, 1);       // the facing outlet
-            Sim.LayRun(world, new Int2(4, 3), Dir.North, 1);      // the other outlet
-
-            Assert.IsTrue(world.Belts.TrySpawnItem(new Int2(3, 2), Sim.TopHalfCircle));
-            Sim.Tick(world, 90);
-
-            Assert.AreEqual(Sim.TopHalfCircle, Sim.ShapeAt(world, new Int2(5, 2)),
-                "the retuned filter sent the item it names out the side it faces");
-            Assert.AreEqual(Shape.None, Sim.ShapeAt(world, new Int2(4, 3)),
-                "and the other outlet stayed empty");
-        }
-
         // ---------------------------------------------------------------- the two rows a test retunes
 
         /// <summary>The shipped cutter with a diet that admits one shape rule and nothing else - the row a
@@ -189,20 +167,6 @@ namespace Facet.Tests
                 shipped.Name, shipped.Description, shipped.Interval);
         }
 
-        /// <summary>The shipped sorter's row with a different filter. Shared with the sorter suite, which proves both filter modes route correctly.</summary>
-        internal static MachineDef SorterRouting(ShapeFilter filter)
-        {
-            MachineDef shipped = ContentDatabase.Default.Machine(BuildKind.Sorter);
-            return new MachineDef(shipped.Id, shipped.Build, shipped.Tile, shipped.Behavior, shipped.Cost,
-                shipped.Name, shipped.Description, shipped.Interval, filter: filter, maxHp: shipped.MaxHp);
-        }
-
-        /// <summary>
-        /// A copy of the shipped table with one or two rows swapped, built by reading
-        /// <see cref="ContentDatabase.Default"/> rather than restating every number - so a test is
-        /// explicit about what it changes and keeps passing when shipped numbers are retuned. Shared with
-        /// the other suites that need a table of their own.
-        /// </summary>
         internal static ContentDatabase Rewrite(MachineDef machine = null, TurretDef turret = null,
             EnemyDef enemy = null)
         {
@@ -210,13 +174,18 @@ namespace Facet.Tests
 
             var machines = new MachineDef[shipped.BuildKinds.Length];
             for (int i = 0; i < shipped.BuildKinds.Length; i++)
-                machines[i] = shipped.Machine(shipped.BuildKinds[i]);
-            if (machine != null) machines[(int)machine.Build] = machine;
+            {
+                BuildKind kind = shipped.BuildKinds[i];
+                machines[i] = machine != null && machine.Build == kind ? machine : shipped.Machine(kind);
+            }
 
             var turrets = new TurretDef[shipped.BuildKinds.Length];
             for (int i = 0; i < shipped.BuildKinds.Length; i++)
-                if (shipped.IsTurret(shipped.BuildKinds[i])) turrets[i] = shipped.Turret(shipped.BuildKinds[i]);
-            if (turret != null) turrets[(int)turret.Build] = turret;
+            {
+                BuildKind kind = shipped.BuildKinds[i];
+                if (turret != null && turret.Build == kind) turrets[i] = turret;
+                else if (shipped.IsTurret(kind)) turrets[i] = shipped.Turret(kind);
+            }
 
             var enemies = new EnemyDef[shipped.EnemyKinds.Length];
             for (int i = 0; i < shipped.EnemyKinds.Length; i++)

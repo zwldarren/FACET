@@ -160,8 +160,8 @@ namespace Facet.Tests
                 "the circle waits at the dead end, still an item, never spendable");
         }
 
-        // ---- Rates. A 30x12 map, Core pinned at (8,4)-(11,7), one 3x2 circle patch at (24,5).
-        // The belt is one tile per second and a drill mines one shape per second, matched on purpose -
+        // ---- Rates. A 30x12 map, Core pinned at (8,4)-(11,7), one 3x1 circle patch at (24,6).
+        // The belt is one tile per second and a belt on ore mines one shape per second, matched on purpose -
         // so the numbers below are the economy's contract, not coincidences: a lane is one item per
         // second no matter what feeds it, and its latency is its length.
 
@@ -172,16 +172,16 @@ namespace Facet.Tests
                 new Int2[0], new WaveDefinition[0], coreCell: new Int2(8, 4)), new SimConfig());
 
         /// <summary>
-        /// One drill and a fifteen-belt lane home bank one circle per second after the lane's own
-        /// latency: the first circle lands in the sixteenth second (fifteen belt tiles plus one hand
-        /// into the Core), then the count is t minus fifteen. Distance is paid twice - in circles to
-        /// build the lane, and in seconds before the first circle.
+        /// One ore belt and a fifteen-belt lane home bank one circle per second after the lane's own
+        /// latency: the first circle lands in the sixteenth second (half a tile off the ore belt plus
+        /// fifteen belt tiles into the Core), then the count is t minus fifteen. Distance is paid twice -
+        /// in circles to build the lane, and in seconds before the first circle.
         /// </summary>
         [Test]
         public void AMoneyLine_BanksOneCirclePerSecond_AfterItsOwnLatency()
         {
             SimWorld world = RateWorld();
-            Sim.Place(world, BuildKind.Drill, new Int2(26, 6), Dir.South);   // pushes south onto the lane
+            Sim.LayRun(world, new Int2(26, 6), Dir.South, 1);                // mines on ore, pushes south onto the lane
             Sim.LayRun(world, new Int2(26, 5), Dir.West, 15);                // (26,5) .. (12,5), into the Core
 
             Sim.Tick(world, 16 * (int)SimConfig.TickRate);
@@ -192,19 +192,19 @@ namespace Facet.Tests
         }
 
         /// <summary>
-        /// Three drills cannot push three circles a second down one lane: the lane is the bottleneck,
-        /// not the patch. The drills queue on their landing cells and the lane carries one per second
-        /// regardless - so a vein's yield is the number of lanes built from it, not the drills on it,
-        /// and the extra drill is a backup rather than a bonus.
+        /// Three ore belts cannot push three circles a second down one lane: the lane is the bottleneck,
+        /// not the patch. The miners queue on their landing cells and the lane carries one per second
+        /// regardless - so a vein's yield is the number of lanes built from it, not the belts on it,
+        /// and the extra miners are a backup rather than a bonus.
         /// </summary>
         [Test]
-        public void ThreeDrillsOnOneLane_StillBankOnlyOneCirclePerSecond()
+        public void ThreeMinersOnOneLane_StillBankOnlyOneCirclePerSecond()
         {
             SimWorld world = RateWorld();
             Sim.LayRun(world, new Int2(26, 5), Dir.West, 15);
-            Sim.Place(world, BuildKind.Drill, new Int2(26, 6), Dir.South);
-            Sim.Place(world, BuildKind.Drill, new Int2(25, 6), Dir.South);
-            Sim.Place(world, BuildKind.Drill, new Int2(24, 6), Dir.South);
+            Sim.LayRun(world, new Int2(26, 6), Dir.South, 1);
+            Sim.LayRun(world, new Int2(25, 6), Dir.South, 1);
+            Sim.LayRun(world, new Int2(24, 6), Dir.South, 1);
 
             Sim.Tick(world, 30 * (int)SimConfig.TickRate);
             int banked = world.Economy.TotalBanked;
@@ -214,22 +214,22 @@ namespace Facet.Tests
             Assert.LessOrEqual(world.Economy.TotalBanked - banked, 30,
                 "three miners, one lane, one circle per second - not three");
             Assert.Less(world.Economy.TotalBanked, 60,
-                "and the lane's cap is absolute: three drills do not even double it");
+                "and the lane's cap is absolute: three miners do not even double it");
         }
 
         /// <summary>
-        /// The armed lane - the build that makes one drill pay for a gun and an income at once: a
+        /// The armed lane - the build that makes one mined stream pay for a gun and an income at once: a
         /// splitter halves the stream, one branch banks at the Core, the other feeds a cutter whose pieces
         /// are ammunition. While both branches drain, the bank's share is the splitter's half; and because
         /// the ammo branch throttles itself (a cutter wired on one front only can hold so many of the piece it
         /// has nowhere to put), the splitter ends up skipping it and the money branch carries everything - the
-        /// two halves of "one drill, two destinations", read off the stockpile.
+        /// two halves of "one miner, two destinations", read off the stockpile.
         /// </summary>
         [Test]
-        public void AnArmedLane_SplitsOneDrillBetweenMoneyAndAmmo()
+        public void AnArmedLane_SplitsOneMinerBetweenMoneyAndAmmo()
         {
             SimWorld world = RateWorld();
-            Sim.Place(world, BuildKind.Drill, new Int2(26, 6), Dir.South);
+            Sim.LayRun(world, new Int2(26, 6), Dir.South, 1);
             Sim.LayRun(world, new Int2(26, 5), Dir.West, 6);                 // (26,5) .. (21,5), the trunk
             Sim.Place(world, BuildKind.Splitter, new Int2(20, 5), Dir.West);
             Sim.LayRun(world, new Int2(19, 5), Dir.West, 8);                 // money branch, (19,5) .. (12,5)
@@ -253,20 +253,20 @@ namespace Facet.Tests
                 "the ammo branch runs: the cutter pushes the piece on its own front down the line");
             Assert.AreEqual(0, world.Belts.JamCount, "and nothing about it is a wrong-shape delivery");
 
-            // Half the drill, with the lane's own latency paid first: the first circle lands in the
+            // Half the stream, with the lane's own latency paid first: the first circle lands in the
             // sixteenth second, so half of what has crossed the splitter by now is a handful.
             int halfShare = world.Economy.TotalBanked;
-            Assert.Greater(halfShare, 3, "the bank took its share of a drill that has been running a while");
+            Assert.Greater(halfShare, 3, "the bank took its share of a miner that has been running a while");
             Assert.Less(halfShare, 14, "and its share is about half - one circle every two seconds");
 
             Sim.Tick(world, 30 * (int)SimConfig.TickRate);
 
             // Once the ammo branch stops draining, the splitter skips the outlet that cannot take anything
-            // and the money branch carries the whole drill - so the bank's second half is worth far more
+            // and the money branch carries the whole stream - so the bank's second half is worth far more
             // than its first, which is what makes an un-drained branch a real decision rather than a label.
             Assert.Greater(world.Economy.TotalBanked, halfShare * 2,
-                "with the ammo branch backed up, the money branch carries the whole drill");
-            Assert.Less(world.Economy.TotalBanked, 50, "and never more than the drill produces");
+                "with the ammo branch backed up, the money branch carries the whole stream");
+            Assert.Less(world.Economy.TotalBanked, 50, "and never more than the miner produces");
         }
     }
 }

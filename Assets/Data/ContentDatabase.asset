@@ -39,32 +39,6 @@ MonoBehaviour:
         SE: 0
         SW: 0
       Mineral: 0
-  - Id: drill
-    Build: 1
-    Tile: 4
-    Behavior: 1
-    Cost: 10
-    Name: Drill
-    Description: "on a shape patch \xB7 mines a full shape onto the belt it faces"
-    Interval: 1
-    Filter:
-      Mode: 0
-      Shape:
-        NW: 0
-        NE: 0
-        SE: 0
-        SW: 0
-      Mineral: 0
-    MaxHp: 40
-    OverrideDiet: 1
-    Diet:
-      Mode: 1
-      Shape:
-        NW: 0
-        NE: 0
-        SE: 0
-        SW: 0
-      Mineral: 0
   - Id: cutter
     Build: 2
     Tile: 14
@@ -176,7 +150,7 @@ MonoBehaviour:
     Behavior: 4
     Cost: 10
     Name: Splitter
-    Description: "ports read off the belts around it \xB7 in/out by their direction"
+    Description: "1x2 balancer \xB7 2 inputs on back, 2 outputs on front \xB7 splits, merges, or balances evenly"
     Interval: 0
     Filter:
       Mode: 0
@@ -187,33 +161,6 @@ MonoBehaviour:
         SW: 0
       Mineral: 0
     MaxHp: 40
-    OverrideDiet: 1
-    Diet:
-      Mode: 1
-      Shape:
-        NW: 0
-        NE: 0
-        SE: 0
-        SW: 0
-      Mineral: 0
-  - Id: sorter
-    Build: 7
-    Tile: 9
-    Behavior: 6
-    Cost: 12
-    Name: Sorter
-    Description: "routes by shape \xB7 what its filter matches leaves by the side
-      it faces"
-    Interval: 0
-    Filter:
-      Mode: 2
-      Shape:
-        NW: 0
-        NE: 0
-        SE: 0
-        SW: 0
-      Mineral: 1
-    MaxHp: 45
     OverrideDiet: 1
     Diet:
       Mode: 1

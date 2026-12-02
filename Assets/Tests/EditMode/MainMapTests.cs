@@ -64,9 +64,10 @@ namespace Facet.Tests
 
             var world = new SimWorld(map, new SimConfig());
             Assert.IsTrue(world.IsUnlocked(BuildKind.Cutter));
+            Assert.IsTrue(world.IsUnlocked(BuildKind.Pipe));
+            Assert.IsTrue(world.IsUnlocked(BuildKind.Splitter));
             Assert.IsTrue(world.IsUnlocked(BuildKind.Sink));
             Assert.IsFalse(world.IsUnlocked(BuildKind.Rotator), "Rotator arrives just in time after wave 2");
-            Assert.IsFalse(world.IsUnlocked(BuildKind.Splitter), "Frontier teaches that one");
             Assert.IsFalse(world.IsUnlocked(BuildKind.Stacker));
 
             int demos = 0;
@@ -79,26 +80,61 @@ namespace Facet.Tests
                     Assert.AreEqual(TutorialStep.Acknowledge, line.Step, "a demo is read, not rebuilt");
                 }
             }
-            Assert.AreEqual(2, demos, "one demo for the cutter, one for the sink");
+            Assert.AreEqual(3, demos, "one intro card each for Cutter, Pipe, and Splitter; Sink is reactive");
             Assert.AreEqual(TutorialStep.AnyTurretHoldsWaveShape, map.Tutorial[map.Tutorial.Count - 1].Step,
                 "opening setup verifies a real top-half round before handing the screen over");
 
-            // Reading and wiring the first top-half turret holds the Wave 1 countdown.
-            world.RequestTutorialNext();
-            world.Tick(InputCommand.None);
-            world.RequestTutorialNext();
-            world.Tick(InputCommand.None);
-            Assert.AreEqual(TutorialStep.AnyTurretHoldsWaveShape, world.Tutorial.Current.Step);
+            // The workshop hands over a lesson, not a machine: the map opens empty, and the whole first cut -
+            // Cutter, both exits, the gun - is the player's to build.
+            Assert.AreEqual(0, world.Machines.CountOf(BuildKind.Cutter), "no starter cutter stands on the map");
+            Assert.AreEqual(0, world.Machines.CountOf(BuildKind.Sink), "no starter sink stands on the map");
+            Sim.Tick(world, 60);
+            world.Machines.CountStalled(out int initialStalls);
+            Assert.AreEqual(0, initialStalls, "a map with nothing built cannot stall");
 
-            var gunCell = new Int2(13, 12);
-            Assert.IsTrue(world.TryPlace(BuildKind.Turret, gunCell, Dir.East));
+            // Steps 1-3: intro cards for Cutter, Pipe, Splitter -> Step 4: Arm for Wave 1 (open-ended).
+            Assert.AreEqual(4, map.Tutorial.Count, "Workshop introduces Cutter, Pipe, Splitter then asks for a Wave 1 top-half anywhere");
+            for (int step = 0; step < 3; step++)
+            {
+                Assert.AreEqual(TutorialStep.Acknowledge, world.Tutorial.Current.Step);
+                world.RequestTutorialNext();
+                world.Tick(InputCommand.None);
+            }
+
+            Assert.AreEqual(TutorialStep.AnyTurretHoldsWaveShape, world.Tutorial.Current.Step);
             float held = world.Waves.IntermissionRemaining;
             Sim.Tick(world, 60);
             Assert.AreEqual(held, world.Waves.IntermissionRemaining, "countdown waits while wiring first cut");
 
-            world.Machines.RefAt(gunCell).Carried = TopHalfCircle;
-            world.Tick(InputCommand.None);
-            Assert.IsTrue(world.Tutorial.Complete, "loading the wave shape completes opening setup and clears popup");
+            // Core income belt check (passive cue, not a blocking tutorial step).
+            Assert.IsFalse(CoreSinkSystem.HasInboundBelt(world.TileGrid, world.Belts, world.Core.Cell));
+            Assert.IsTrue(world.TryPlace(BuildKind.Belt, new Int2(3, 2), Dir.North));
+            Assert.IsTrue(world.TryPlace(BuildKind.Belt, new Int2(3, 3), Dir.North));
+            Assert.IsTrue(world.TryPlace(BuildKind.Belt, new Int2(3, 4), Dir.North));
+            Assert.IsTrue(CoreSinkSystem.HasInboundBelt(world.TileGrid, world.Belts, world.Core.Cell));
+
+            // Player may place Cutter and Turret anywhere; verify a real cut TOP half completes opening setup.
+            var cutterCell = new Int2(18, 6);
+            var gunCell = new Int2(20, 6);
+            Assert.IsTrue(world.TryPlace(BuildKind.Cutter, cutterCell, Dir.East));
+            Assert.IsTrue(world.TryPlace(BuildKind.Belt, new Int2(14, 6), Dir.East));    // mines the vein
+            Assert.IsTrue(world.TryPlace(BuildKind.Belt, new Int2(15, 6), Dir.East));
+            Assert.IsTrue(world.TryPlace(BuildKind.Belt, new Int2(16, 6), Dir.East));
+            Assert.IsTrue(world.TryPlace(BuildKind.Belt, new Int2(17, 6), Dir.East));    // into the Cutter
+            Assert.IsTrue(world.TryPlace(BuildKind.Belt, new Int2(19, 6), Dir.East));    // TOP half out the front
+            Assert.IsTrue(world.TryPlace(BuildKind.Turret, gunCell, Dir.East));
+
+            for (int t = 0; t < 300 && !world.Tutorial.Complete; t++) world.Tick(InputCommand.None);
+            Assert.IsTrue(world.Tutorial.Complete, "real cut TOP half loads the turret and clears opening setup");
+            Assert.IsTrue(world.Machines.TryGetSnapshot(gunCell, out MachineSnapshot armedGun));
+            Assert.AreEqual(TopHalfCircle, armedGun.Shape);
+
+            // Adding a Sink on the BOTTOM exit keeps the Cutter draining with zero stalls.
+            Assert.IsTrue(world.TryPlace(BuildKind.Belt, new Int2(19, 5), Dir.East));    // BOTTOM half, a lane over
+            Assert.IsTrue(world.TryPlace(BuildKind.Sink, new Int2(20, 5), Dir.North));   // drains that lane
+            Sim.Tick(world, 90);
+            world.Machines.CountStalled(out int wiredStalls);
+            Assert.AreEqual(0, wiredStalls, "the Sink on the BOTTOM lane keeps the cut flowing");
 
             Sim.Tick(world, 30);
             Assert.Less(world.Waves.IntermissionRemaining, held, "countdown resumes once setup is complete");
@@ -161,8 +197,7 @@ namespace Facet.Tests
             foreach (BuildKind kind in new[] { BuildKind.Belt, BuildKind.Turret, BuildKind.Cutter, BuildKind.Sink,
                          BuildKind.Rotator })
                 Assert.IsTrue(world.IsUnlocked(kind), kind + " was learned in the Workshop");
-            foreach (BuildKind kind in new[] { BuildKind.Splitter, BuildKind.Pipe, BuildKind.Stacker,
-                         BuildKind.Sorter })
+            foreach (BuildKind kind in new[] { BuildKind.Splitter, BuildKind.Pipe, BuildKind.Stacker })
             {
                 Assert.IsFalse(world.IsUnlocked(kind), kind + " waits for research");
                 Assert.IsFalse(world.Researchable(kind), kind + " is not on offer yet");
@@ -170,16 +205,15 @@ namespace Facet.Tests
         }
 
         [Test]
-        public void TheSchedule_UnlocksOneNewMachinePerWave_AndKeepsSorterOffTheBar()
+        public void TheSchedule_UnlocksOneNewMachinePerWave()
         {
             MapDefinition map = Load().ToCore();
             ResearchOffer[] offers = map.Research.Offers;
 
-            Assert.AreEqual(4, offers.Length);
+            Assert.AreEqual(3, offers.Length);
             AssertOffer(offers[0], 1, BuildKind.Splitter);
             AssertOffer(offers[1], 2, BuildKind.Pipe);
             AssertOffer(offers[2], 3, BuildKind.Stacker);
-            AssertOffer(offers[3], 7, BuildKind.Sorter);
 
             for (int i = 0; i < 3; i++)
             {
@@ -187,10 +221,6 @@ namespace Facet.Tests
                 Assert.IsEmpty(offers[i].Hint, "the coach popup carries the explanation");
                 AssertLesson(offers[i]);
             }
-
-            Assert.Greater(offers[3].AfterWave, map.Waves.Length,
-                "Sorter is held past the final wave so Frontier never introduces an unused machine");
-            Assert.IsNull(offers[3].Lesson);
         }
 
         private static void AssertOffer(ResearchOffer offer, int afterWave, params BuildKind[] builds)
@@ -261,8 +291,6 @@ namespace Facet.Tests
 
             ClearWaveWithoutCombat(world);
             Assert.AreEqual(3, world.Research.OfferedCount, "no new unlocks after wave 4");
-            Assert.IsFalse(world.IsUnlocked(BuildKind.Sorter), "Sorter stays off the bar for the whole run");
-            Assert.IsFalse(world.OnBar(BuildKind.Sorter));
         }
 
         [Test]

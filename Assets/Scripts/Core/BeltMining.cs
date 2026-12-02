@@ -4,18 +4,13 @@ namespace Facet.Core
 {
     /// <summary>
     /// A belt laid on ore mines it. Each belt tile standing on a vein puts one full shape of that mineral onto
-    /// itself every <see cref="MachineDef.Interval"/> of the drill - the rate a drill on that tile had - and
-    /// the belt carries it on along its arrow like any other item.
-    ///
-    /// This replaces the drill as the player's way to mine: "drag a belt from the ore into the Core" is one
-    /// building and one gesture, where the drill was a second building with a facing to get right before the
-    /// first coin. The drill itself stays in the simulation (<see cref="BuildCatalog.Retired"/>), so a map or
-    /// a test that stands one still works.
+    /// itself every <see cref="Interval"/> seconds (1.0 s, matching one belt's capacity) and carries it on along
+    /// its arrow like any other item.
     ///
     /// A tile only mines into an empty, unjammed belt (<see cref="BeltField.TrySpawnItem(Int2, Shape)"/>), so
-    /// a belt already carrying something from upstream is not overfilled - the vein waits its turn, the way a
-    /// drill waited for room in front of it. The cooldown restarts from zero when a belt is laid, so a run
-    /// dragged across a patch starts mining on its first tick rather than on a stale timer.
+    /// a belt already carrying something from upstream is not overfilled - the vein waits its turn. The cooldown
+    /// restarts from zero when a belt is laid, so a run dragged across a patch starts mining on its first tick
+    /// rather than on a stale timer.
     /// </summary>
     public sealed class BeltMining
     {
@@ -30,7 +25,7 @@ namespace Facet.Core
         /// <summary>Was there a belt on this tile last tick? A belt that has just been laid mines at once.</summary>
         private readonly bool[] _hadBelt;
 
-        /// <summary>The fallback when a content table has no drill to read the rate from.</summary>
+        /// <summary>Seconds between mined shapes on one ore belt tile (1 item/s).</summary>
         private const float DefaultInterval = 1f;
 
         public BeltMining(TileGrid grid, TerrainField terrain, BeltField belts, ContentDatabase content)
@@ -44,11 +39,8 @@ namespace Facet.Core
             _hadBelt = new bool[grid.Width * grid.Height];
         }
 
-        /// <summary>The rate a vein is mined at: the drill's, so the economy's numbers do not move.</summary>
-        public float Interval
-            => _content.TryMachine(BuildKind.Drill, out MachineDef drill) && drill.Interval > 0f
-                ? drill.Interval
-                : DefaultInterval;
+        /// <summary>The rate a vein is mined at: one full shape per second per ore tile.</summary>
+        public float Interval => DefaultInterval;
 
         public void Step(float dt)
         {

@@ -58,6 +58,12 @@ namespace Facet.Game
                 _world = null;
                 _restartPending = false;
             }
+            if (_finished && world.Status == GameStatus.Playing)
+            {
+                // A wave retry keeps the world alive after GameStatus.Lost; reopen metrics for the new attempt.
+                _world = null;
+                _finished = false;
+            }
             EnsureRun(world);
             if (_finished) return;
             _state.ObserveTutorial(world.Tutorial.StepsCompleted, world.Tutorial.Active);
@@ -108,7 +114,6 @@ namespace Facet.Game
             switch (step)
             {
                 case TutorialStep.Acknowledge:
-                case TutorialStep.SelectDrill:
                 case TutorialStep.SelectBelt:
                 case TutorialStep.SelectTurret:
                 case TutorialStep.SelectCutter:

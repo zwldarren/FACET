@@ -333,8 +333,3 @@ MonoBehaviour:
       AddsGround: []
       Wave: 0
       Turrets: 0
-  - AfterWave: 7
-    Builds: 07
-    Cost: 0
-    Hint: 
-    Lesson: []

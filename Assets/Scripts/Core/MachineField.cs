@@ -3,9 +3,9 @@ using System.Collections.Generic;
 
 namespace Facet.Core
 {
-    /// <summary>State of one built machine. One struct covers drills, cutters, rotators, stackers, pipes,
-    /// splitters, sorters and turrets because they share the two things that make the twist work: a facing
-    /// (where a drill pushes, a cutter's cut line, a rotator's outlet, a turret's barrel) and being fed
+    /// <summary>State of one built machine. One struct covers cutters, rotators, stackers, pipes,
+    /// splitters, sinks and turrets because they share the two things that make the twist work: a facing
+    /// (a cutter's cut line, a rotator's outlet, a turret's barrel) and being fed
     /// from the belt cells that deliver into them. The unused fields per kind are deliberate: eight parallel
     /// arrays would cost more to read than this costs to store.</summary>
     public struct MachineState
@@ -29,7 +29,7 @@ namespace Facet.Core
         /// of it, so one field covers the kind and its numbers.</summary>
         public BuildKind Build;
 
-        /// <summary>Drill: the cell it pushes onto. Cutter: the way the belt runs through it, which picks
+        /// <summary>Cutter: the way the belt runs through it, which picks
         /// the cut line and which of its two tiles each piece leaves by. Rotator: the side it turns out of.
         /// Pipe: the direction it carries across. Splitter: unused - its ports are read off the belts around
         /// it. Sorter: which side the filtered shape leaves by. Turret: where its barrel rests when it has no
@@ -126,9 +126,8 @@ namespace Facet.Core
         /// or blocked if anything is really wrong, and both are counted on their own; a full outlet with
         /// neither is simply a consumer that is full (a loaded gun, most of the time), which is not news.
         ///
-        /// Three waits are deliberately <em>not</em> counted, so that the number stays one piece of news: a
-        /// drill's (its wait is its own one-second clock, not an outlet, and a lane that has genuinely
-        /// dead-ended behind it is already <see cref="BeltField.BlockedCount"/>), a stacker waiting for a
+        /// Some waits are deliberately <em>not</em> counted, so that the number stays one piece of news:
+        /// a stacker waiting for a
         /// piece that fits (a design, not a stoppage - the item it cannot merge is one the player spent a
         /// chain building), and a turret's wait for a target, which is <see cref="Armed"/>'s other state,
         /// "starved".
@@ -274,7 +273,7 @@ namespace Facet.Core
                 return false;
             }
 
-            snapshot = SnapshotOf(state, cell);
+            snapshot = SnapshotOf(state, state.Home);
             return true;
         }
 
@@ -293,7 +292,7 @@ namespace Facet.Core
             return ref _state[i];
         }
 
-        /// <summary>May a machine of this kind stand here? A drill only on a vein and every other machine
+        /// <summary>May a machine of this kind stand here? Machines stand
         /// only on plain ground - a belt is occupied, so it comes out first, the whole cost of a belt
         /// crossing a vein - and no machine on a wave's doorway, the one place it would seal a wave in. A
         /// belt stays legal there because only something solid would plug a door. The ground half of the
@@ -319,8 +318,7 @@ namespace Facet.Core
             if (kind == TileKind.Belt) return false;                       // belts are BeltField's business
             if (_map.SpawnIndexOf(cell) >= 0) return false;                // a doorway stays open
 
-            // A drill needs a patch to mine, and a patch only ever wants a drill.
-            return _terrain.CanPlaceMachine(cell, needsOre: kind == TileKind.Drill);
+            return _terrain.CanPlaceMachine(cell);
         }
 
         public bool TryPlace(Int2 cell, BuildKind build, Dir direction)
@@ -422,6 +420,18 @@ namespace Facet.Core
             return true;
         }
 
+        /// <summary>Reset every standing machine's health back to its maximum while keeping its position,
+        /// facing, filter, and buffered shapes intact - used when retrying the current wave.</summary>
+        public void RestoreHealth()
+        {
+            for (int i = 0; i < _occupied.Count; i++)
+            {
+                ref MachineState m = ref _state[_occupied[i]];
+                float maxHp = _content.Machine(m.Build).MaxHp;
+                if (maxHp > 0f) m.Hp = maxHp;
+            }
+        }
+
         /// <summary>The nearest attackable machine (<see cref="MachineDef.MaxHp"/> above 0) to
         /// <paramref name="centre"/> within <paramref name="range"/>. Ties go to the later occupied cell -
         /// the map's order, not the caller's - because the scan keeps overwriting on an exact tie. With
@@ -509,8 +519,8 @@ namespace Facet.Core
         }
 
         /// <summary>
-        /// How many of one building stand on the map. Asked by a tutorial's "has the player drilled
-        /// anything yet" - a question about what exists rather than about what was placed, so tearing the
+        /// How many of one building stand on the map. Asked by a tutorial's "has the player built
+        /// one yet" - a question about what exists rather than about what was placed, so tearing the
         /// machine down answers differently from never having built one.
         ///
         /// Machines, not tiles: a cutter standing on two is one.

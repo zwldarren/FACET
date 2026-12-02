@@ -109,7 +109,7 @@ namespace Facet.Tests
                 CustomContentTests.Rewrite(machine: UnattackableWall()));
 
             Sim.Place(world, BuildKind.Wall, nearGap, Dir.East);
-            Sim.Place(world, BuildKind.Pipe, farGap, Dir.East);
+            Sim.Place(world, BuildKind.Pipe, farGap, Dir.North);
             world.Enemies.Spawn(EnemyKind.Runner, new Vec2(10.5f, 20.5f), Sim.Circle);
 
             for (int i = 0; i < 30 * 120 && world.Events.CountOf(SimEventKind.CoreDamaged) == 0; i++)
@@ -268,7 +268,7 @@ namespace Facet.Tests
             // tiles off the lane stays untouched while the wave walks past it to the Core.
             SimWorld world = Sim.NewWorld(20, 12);
             var machine = new Int2(14, 10);
-            Sim.Place(world, BuildKind.Pipe, machine, Dir.North);
+            Sim.Place(world, BuildKind.Pipe, machine, Dir.South);
             world.Enemies.Spawn(EnemyKind.Runner, new Vec2(10.5f, 10.5f), Sim.Circle);
 
             for (int i = 0; i < 600 && world.Events.CountOf(SimEventKind.CoreDamaged) == 0; i++)

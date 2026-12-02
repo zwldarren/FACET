@@ -313,7 +313,7 @@ namespace Facet.Core
         /// <summary>Drop an item onto an empty, unjammed belt cell as if it had arrived travelling
         /// <paramref name="entry"/>: it starts on the edge it came in through and rides through the centre
         /// to the cell's exit, so a machine beside a belt that turns delivers into the turn rather than
-        /// onto the far edge. Drills, operators and pipes deliver through this.</summary>
+        /// onto the far edge. Operators and pipes deliver through this.</summary>
         public bool TrySpawnItem(Int2 cell, Shape shape, Dir entry)
         {
             if (shape.IsEmpty || !Has(cell)) return false;

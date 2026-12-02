@@ -29,20 +29,22 @@ namespace Facet.Tests
             // every authored row is keyed by id for exactly this reason. The hotkey number is separate: it is
             // the bar position, gap-free - see BarKeys_AreNumberedFromOne_WithNoGapForRetiredKinds.
             Assert.AreEqual("Belt", ((BuildKind)0).ToString());
-            Assert.AreEqual("Drill", ((BuildKind)1).ToString());
+            Assert.IsFalse(Enum.IsDefined(typeof(BuildKind), (byte)1),
+                "slot 1 is retired and must never be re-used");
             Assert.AreEqual("Cutter", ((BuildKind)2).ToString());
             Assert.AreEqual("Rotator", ((BuildKind)3).ToString());
             Assert.AreEqual("Stacker", ((BuildKind)4).ToString());
             Assert.AreEqual("Pipe", ((BuildKind)5).ToString());
             Assert.AreEqual("Splitter", ((BuildKind)6).ToString());
-            Assert.AreEqual("Sorter", ((BuildKind)7).ToString());
+            Assert.IsFalse(Enum.IsDefined(typeof(BuildKind), (byte)7),
+                "slot 7 is retired and must never be re-used");
             Assert.AreEqual("Wall", ((BuildKind)8).ToString());
             Assert.AreEqual("Turret", ((BuildKind)9).ToString());
 
-            // The drain is the last kind appended to the table, and it sits on the bar's ninth key.
+            // The drain is the last kind appended to the table.
             Assert.AreEqual("Sink", ((BuildKind)10).ToString());
 
-            Assert.AreEqual(11, Enum.GetValues(typeof(BuildKind)).Length,
+            Assert.AreEqual(9, Enum.GetValues(typeof(BuildKind)).Length,
                 "the count is pinned too - a name in the wrong slot is a fail, a name added anywhere " +
                 "is this fail plus the hotkey test");
         }
@@ -59,19 +61,20 @@ namespace Facet.Tests
             // something else, and this test is the one that says so.
             Assert.IsFalse(Enum.IsDefined(typeof(TileKind), (byte)3),
                 "slot 3 is retired and must never be re-used");
-
-            Assert.AreEqual("Drill", ((TileKind)4).ToString());
+            Assert.IsFalse(Enum.IsDefined(typeof(TileKind), (byte)4),
+                "slot 4 is retired and must never be re-used");
 
             // 5 was Decomposer and 10 was an earlier Cutter: retired by the rework, dead for the same reason.
             Assert.IsFalse(Enum.IsDefined(typeof(TileKind), (byte)5),
                 "slot 5 (the decomposer) is retired and must never be re-used");
+            Assert.IsFalse(Enum.IsDefined(typeof(TileKind), (byte)9),
+                "slot 9 is retired and must never be re-used");
             Assert.IsFalse(Enum.IsDefined(typeof(TileKind), (byte)10),
                 "slot 10 is retired and must never be re-used");
 
             Assert.AreEqual("Pipe", ((TileKind)6).ToString());
             Assert.AreEqual("Splitter", ((TileKind)7).ToString());
             Assert.AreEqual("Turret", ((TileKind)8).ToString());
-            Assert.AreEqual("Sorter", ((TileKind)9).ToString());
 
             // 11 was Mortar and 13 was Assembler: one universal chamber replaced both guns, and combining is
             // the stacker's job now.
@@ -89,7 +92,7 @@ namespace Facet.Tests
 
             // And the drain, appended after them for the same reason.
             Assert.AreEqual("Sink", ((TileKind)17).ToString());
-            Assert.AreEqual(13, Enum.GetValues(typeof(TileKind)).Length);
+            Assert.AreEqual(11, Enum.GetValues(typeof(TileKind)).Length);
         }
 
         [Test]
@@ -99,25 +102,27 @@ namespace Facet.Tests
             // is why the retired numbers matter twice over: not only must they stay dead, the registry must
             // be sized for the HIGHEST value rather than the member count (see the test below).
             Assert.AreEqual("None", ((BehaviorKind)0).ToString());
-            Assert.AreEqual("Drill", ((BehaviorKind)1).ToString());
+            Assert.IsFalse(Enum.IsDefined(typeof(BehaviorKind), (byte)1),
+                "slot 1 is retired and must never be re-used");
 
             Assert.IsFalse(Enum.IsDefined(typeof(BehaviorKind), (byte)2),
                 "slot 2 (the converter, which ran a recipe) is retired and must never be re-used");
+            Assert.IsFalse(Enum.IsDefined(typeof(BehaviorKind), (byte)6),
+                "slot 6 is retired and must never be re-used");
             Assert.IsFalse(Enum.IsDefined(typeof(BehaviorKind), (byte)7),
                 "slot 7 (the assembler, which fused two inputs) is retired and must never be re-used");
 
             Assert.AreEqual("Pipe", ((BehaviorKind)3).ToString());
             Assert.AreEqual("Splitter", ((BehaviorKind)4).ToString());
             Assert.AreEqual("Turret", ((BehaviorKind)5).ToString());
-            Assert.AreEqual("Sorter", ((BehaviorKind)6).ToString());
             Assert.AreEqual("Cutter", ((BehaviorKind)8).ToString());
             Assert.AreEqual("Rotator", ((BehaviorKind)9).ToString());
             Assert.AreEqual("Stacker", ((BehaviorKind)10).ToString());
 
             // The drain, appended: the one behaviour with no outlet, so the one a port rule has to answer for.
             Assert.AreEqual("Sink", ((BehaviorKind)11).ToString());
-            Assert.AreEqual(10, Enum.GetValues(typeof(BehaviorKind)).Length,
-                "ten members over twelve slots: the member count is NOT the slot count");
+            Assert.AreEqual(8, Enum.GetValues(typeof(BehaviorKind)).Length,
+                "eight members over twelve slots: the member count is NOT the slot count");
         }
 
         [Test]
@@ -269,17 +274,16 @@ namespace Facet.Tests
         {
             SimWorld world = Sim.NewWorld(20, 12);
 
-            Assert.AreEqual(9, world.BarCount, "the shipped bar carries the nine kinds a run can build");
+            Assert.AreEqual(8, world.BarCount, "the shipped bar carries the eight kinds a run can build");
             Assert.AreEqual(BuildKind.Belt, world.BarKindAt(0), "the first key is the first visible kind");
             Assert.AreEqual(BuildKind.Cutter, world.BarKindAt(1),
-                "the retired drill leaves no gap: key 2 is the next building the bar shows");
-            Assert.AreEqual(BuildKind.Sink, world.BarKindAt(8), "and the drain is the ninth key, not X");
-            Assert.IsNull(world.BarKindAt(9), "there is no tenth key on this bar");
+                "key 2 is the next building the bar shows, with no gap");
+            Assert.AreEqual(BuildKind.Sink, world.BarKindAt(7), "and the drain is the eighth key, not X");
+            Assert.IsNull(world.BarKindAt(8), "there is no ninth key on this bar");
 
             Assert.AreEqual(0, world.BarIndex(BuildKind.Belt));
-            Assert.AreEqual(8, world.BarIndex(BuildKind.Sink));
-            Assert.AreEqual(-1, world.BarIndex(BuildKind.Drill), "a retired kind has no key at all");
-            Assert.AreEqual(-1, world.BarIndex(BuildKind.Wall));
+            Assert.AreEqual(7, world.BarIndex(BuildKind.Sink));
+            Assert.AreEqual(-1, world.BarIndex(BuildKind.Wall), "a retired kind has no key at all");
 
             for (int i = 0; i < world.BarCount; i++)
             {
@@ -301,7 +305,7 @@ namespace Facet.Tests
 
             foreach (TileKind kind in (TileKind[])Enum.GetValues(typeof(TileKind)))
             {
-                if (kind < TileKind.Drill) continue;
+                if (kind < TileKind.Pipe) continue;
                 Assert.IsTrue(kind.IsMachine(), kind + " is built and must carry a MachineState");
             }
         }
@@ -381,10 +385,6 @@ namespace Facet.Tests
             // throws with its name, not a player wondering where its badge went.
             SimWorld world = Sim.NewWorld(24, 12);
 
-            world.Terrain.SetOre(new Int2(2, 8), Quad.Circle);
-            Sim.Place(world, BuildKind.Drill, new Int2(2, 8), Dir.East);          // mining, clear of row 2
-            Sim.LayRun(world, new Int2(3, 8), Dir.East, 1);
-
             // The cutter's own rule, wired the way it has to be wired: it stands on two tiles and each of them
             // has one outlet, the side that tile faces - so a machine flowing east forks out of (5,2) and
             // (5,1), and each of the two tiles is fed on its own back. This is the one machine whose ports a
@@ -398,9 +398,8 @@ namespace Facet.Tests
             Sim.Place(world, BuildKind.Rotator, new Int2(8, 2), Dir.East);        // one outlet
             Sim.LayRun(world, new Int2(9, 2), Dir.East, 1);
             Sim.Place(world, BuildKind.Stacker, new Int2(12, 8), Dir.East);       // any wired side
-            Sim.Place(world, BuildKind.Pipe, new Int2(15, 2), Dir.East);          // carried badge
+            Sim.Place(world, BuildKind.Pipe, new Int2(15, 2), Dir.North);         // carried badge (occupies (15,2) & (15,4))
             Sim.Place(world, BuildKind.Splitter, new Int2(17, 2), Dir.East);      // hub badge
-            Sim.Place(world, BuildKind.Sorter, new Int2(19, 2), Dir.East);        // filter badge
             Sim.Place(world, BuildKind.Turret, new Int2(21, 2), Dir.East);        // chamber badge
             Sim.Place(world, BuildKind.Wall, new Int2(23, 2), Dir.East);          // no badge at all
 
@@ -426,10 +425,10 @@ namespace Facet.Tests
                 Assert.IsTrue(seen.Contains(kind), kind + " placed, snapshotted, and passed every switch");
             }
 
-            // The port rule's own cases: a drill faces its output, each of a cutter's two tiles is an outlet on
+            // The port rule's own cases: a rotator faces its output, each of a cutter's two tiles is an outlet on
             // the side it faces, a wired hub counts, and a turret never pushes.
-            Assert.IsTrue(world.Machines.TryGetSnapshot(new Int2(2, 8), out MachineSnapshot drill));
-            Assert.IsTrue(drill.OutMask.Has(Dir.East));
+            Assert.IsTrue(world.Machines.TryGetSnapshot(new Int2(8, 2), out MachineSnapshot rotator));
+            Assert.IsTrue(rotator.OutMask.Has(Dir.East));
 
             Assert.IsTrue(world.Machines.TryGetSnapshot(new Int2(4, 2), out MachineSnapshot cutter));
             Assert.IsTrue(cutter.OutMask.Has(Dir.East), "the cutter's outlet is the side both its tiles face");
@@ -456,15 +455,12 @@ namespace Facet.Tests
             SimWorld world = Sim.NewWorld(24, 12);
             ContentDatabase content = world.Content;
 
-            world.Terrain.SetOre(new Int2(2, 2), Quad.Circle);
-            Sim.Place(world, BuildKind.Drill, new Int2(2, 2), Dir.East);
-            Sim.LayRun(world, new Int2(3, 2), Dir.East, 1);
             Sim.Place(world, BuildKind.Cutter, new Int2(4, 2), Dir.East);
             Sim.Place(world, BuildKind.Rotator, new Int2(8, 2), Dir.East);
+            Sim.LayRun(world, new Int2(9, 2), Dir.East, 1);
             Sim.Place(world, BuildKind.Stacker, new Int2(12, 2), Dir.East);
-            Sim.Place(world, BuildKind.Pipe, new Int2(15, 2), Dir.East);
+            Sim.Place(world, BuildKind.Pipe, new Int2(15, 2), Dir.North);
             Sim.Place(world, BuildKind.Splitter, new Int2(17, 2), Dir.East);
-            Sim.Place(world, BuildKind.Sorter, new Int2(19, 2), Dir.East);
             Sim.Place(world, BuildKind.Turret, new Int2(21, 2), Dir.East);
             Sim.Place(world, BuildKind.Wall, new Int2(23, 2), Dir.East);
             Sim.Tick(world, 4);
@@ -482,9 +478,10 @@ namespace Facet.Tests
             // The claim the card makes about the shipped numbers, pinned at the same seam: if the HUD's copy
             // had drifted from the table (the old failure), this is where it shows.
             Assert.AreEqual("DEFENCE", MachineReading.RoleLabel(MachineReading.Role(content.Machine(BuildKind.Turret))));
-            Assert.AreEqual("MINING", MachineReading.RoleLabel(MachineReading.Role(content.Machine(BuildKind.Drill))));
+            Assert.AreEqual("ROUTING", MachineReading.RoleLabel(MachineReading.Role(content.Machine(BuildKind.Splitter))));
             Assert.AreEqual("TRANSPORT", MachineReading.RoleLabel(MachineReading.Role(content.Machine(BuildKind.Belt))));
             Assert.AreEqual("WALL", MachineReading.RoleLabel(MachineReading.Role(content.Machine(BuildKind.Wall))));
+            Assert.AreEqual("WASTE", MachineReading.RoleLabel(MachineReading.Role(content.Machine(BuildKind.Sink))));
             Assert.AreEqual("PROCESSING",
                 MachineReading.RoleLabel(MachineReading.Role(content.Machine(BuildKind.Stacker))),
                 "the operators are one role - they transform an item rather than moving it");
@@ -506,20 +503,18 @@ namespace Facet.Tests
                 " s per split \u00b7 both pieces leave at once \u00b7 holds 4 a lane",
                 MachineReading.Stats(cutterRow, content, world.Config));
 
-            Assert.IsTrue(world.Machines.TryGetSnapshot(new Int2(2, 2), out MachineSnapshot drill));
-            ReadingNote mining = MachineReading.LiveNote(world, new Int2(2, 2), drill);
-            Assert.AreEqual(NoteSeverity.Neutral, mining.Severity, "facing a belt, the drill is working");
-            StringAssert.Contains("mining", mining.Text);
+            Assert.IsTrue(world.Machines.TryGetSnapshot(new Int2(8, 2), out MachineSnapshot rotator));
+            ReadingNote wired = MachineReading.LiveNote(world, new Int2(8, 2), rotator);
+            Assert.AreEqual(NoteSeverity.Neutral, wired.Severity, "facing a belt, the rotator is ready");
+            StringAssert.Contains("idle", wired.Text);
 
-            // Point the same drill at bare ground and the card says so, with the colour that means it. (A drill
-            // may only stand on ore, so the stall is about what it faces, not what it sits on.)
-            world.Terrain.SetOre(new Int2(2, 8), Quad.Circle);
-            Sim.Place(world, BuildKind.Drill, new Int2(2, 8), Dir.East);
+            // Point the same rotator at bare ground and the card says so, with the colour that means it.
+            Sim.Place(world, BuildKind.Rotator, new Int2(2, 8), Dir.East);
             Sim.Tick(world, 1);
             Assert.IsTrue(world.Machines.TryGetSnapshot(new Int2(2, 8), out MachineSnapshot stalled));
             ReadingNote stall = MachineReading.LiveNote(world, new Int2(2, 8), stalled);
             Assert.AreEqual(NoteSeverity.Warn, stall.Severity);
-            StringAssert.Contains("nothing to push onto", stall.Text);
+            StringAssert.Contains("no outlet", stall.Text);
 
             Assert.IsTrue(world.Machines.TryGetSnapshot(new Int2(21, 2), out MachineSnapshot starved));
             ReadingNote dry = MachineReading.LiveNote(world, new Int2(21, 2), starved);
@@ -562,9 +557,6 @@ namespace Facet.Tests
 
                 if (def.Behavior == BehaviorKind.Turret)
                     Assert.IsTrue(shipped.IsTurret(def.Build), def.Name + " has a gun definition");
-
-                if (def.Behavior == BehaviorKind.Sorter)
-                    Assert.IsFalse(def.Filter.IsNone, def.Name + " routes for something");
             }
 
             // And the universal chamber's own claim, which is content rather than code: nothing shipped
@@ -586,13 +578,6 @@ namespace Facet.Tests
             Assert.Throws<ArgumentException>(() => BuildTable(machine: gunless),
                 "a turret row with no turret definition cannot be constructed - it would stand built, " +
                 "unfireable, and uncomplaining (a splitter slot: no shipped gun lives there to copy)");
-
-            var blind = new MachineDef(new ContentId("blind"), BuildKind.Sorter, TileKind.Sorter,
-                BehaviorKind.Sorter, cost: 12, name: "Blind", description: "", interval: 0f,
-                filter: ShapeFilter.None);
-
-            Assert.Throws<ArgumentException>(() => BuildTable(machine: blind),
-                "and a sorter with no filter routes by no rule at all - an item it holds forever");
         }
 
         /// <summary>The shipped table with one machine row swapped (mirroring CustomContentTests'
@@ -603,8 +588,10 @@ namespace Facet.Tests
 
             var machines = new MachineDef[shipped.BuildKinds.Length];
             for (int i = 0; i < shipped.BuildKinds.Length; i++)
-                machines[i] = shipped.Machine(shipped.BuildKinds[i]);
-            machines[(int)machine.Build] = machine;
+            {
+                BuildKind kind = shipped.BuildKinds[i];
+                machines[i] = machine.Build == kind ? machine : shipped.Machine(kind);
+            }
 
             var turrets = new TurretDef[shipped.BuildKinds.Length];
             for (int i = 0; i < shipped.BuildKinds.Length; i++)

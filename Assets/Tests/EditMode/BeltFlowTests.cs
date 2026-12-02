@@ -11,14 +11,14 @@ namespace Facet.Tests
     /// </summary>
     public class BeltFlowTests
     {
-        /// <summary>Two feeds into a splitter at (4,9) - one from the south, one from the west - and one outlet
+        /// <summary>Two back feeds into a 1x2 East-facing splitter at (4,9) &amp; (4,8), and one front outlet
         /// running east along row 9 to the map's edge.</summary>
         private static SimWorld TwoIntoOne()
         {
             SimWorld world = Sim.NewWorld(20, 12);
-            Sim.LayRun(world, new Int2(4, 8), Dir.North, 1);   // south in
-            Sim.LayRun(world, new Int2(3, 9), Dir.East, 1);    // west in
-            Sim.Place(world, BuildKind.Splitter, new Int2(4, 9), Dir.North);
+            Sim.LayRun(world, new Int2(3, 9), Dir.East, 1);    // upper back in
+            Sim.LayRun(world, new Int2(3, 8), Dir.East, 1);    // lower back in
+            Sim.Place(world, BuildKind.Splitter, new Int2(4, 9), Dir.East);
             Sim.LayRun(world, new Int2(5, 9), Dir.East, 15);   // the outlet, (5,9)..(19,9)
             return world;
         }
@@ -39,8 +39,8 @@ namespace Facet.Tests
             SimWorld world = TwoIntoOne();
             Sim.Tick(world, 1);
 
-            Assert.AreEqual(1, world.Belts.LinesAt(new Int2(4, 8)), "each feed is an ordinary run");
-            Assert.AreEqual(1, world.Belts.LinesAt(new Int2(3, 9)));
+            Assert.AreEqual(1, world.Belts.LinesAt(new Int2(3, 9)), "each feed is an ordinary run");
+            Assert.AreEqual(1, world.Belts.LinesAt(new Int2(3, 8)));
             Assert.AreEqual(2, world.Belts.LinesAt(new Int2(5, 9)), "the outlet carries both");
             Assert.AreEqual(2, world.Belts.LinesAt(new Int2(19, 9)), "and so does the whole run after it");
         }
@@ -48,14 +48,11 @@ namespace Facet.Tests
         [Test]
         public void TwoIntoOne_KeepsUpWithBothFeeds()
         {
-            // Both feeds kept full for six seconds: a circle line and a square line, one a second each. At one
-            // speed the outlet could take only one a second between them and both feeds backed up; at two it
-            // takes everything they bring, and neither starves the other.
             SimWorld world = TwoIntoOne();
             for (int t = 0; t < 180; t++)
             {
-                world.Belts.TrySpawnItem(new Int2(4, 8), Sim.Circle);
-                world.Belts.TrySpawnItem(new Int2(3, 9), Sim.Square);
+                world.Belts.TrySpawnItem(new Int2(3, 9), Sim.Circle);
+                world.Belts.TrySpawnItem(new Int2(3, 8), Sim.Square);
                 Sim.Tick(world, 1);
             }
 
@@ -63,24 +60,22 @@ namespace Facet.Tests
             int squares = OnOutlet(world, Sim.Square);
             Assert.GreaterOrEqual(circles + squares, 8,
                 "about two a second for the five seconds after the first item arrives - one a second would be 5");
-            Assert.GreaterOrEqual(circles, 4, "the south feed gets its share");
-            Assert.GreaterOrEqual(squares, 4, "and so does the west");
+            Assert.GreaterOrEqual(circles, 4, "the upper feed gets its share");
+            Assert.GreaterOrEqual(squares, 4, "and so does the lower");
         }
 
         [Test]
         public void OneIntoTwo_TheOutletsStayOrdinary()
         {
-            // Splitting is the other direction: one line shared across two outlets is half a line each, and a
-            // belt never runs slower than the base speed.
             SimWorld world = Sim.NewWorld(20, 12);
-            Sim.LayRun(world, new Int2(4, 8), Dir.North, 1);   // south in
-            Sim.Place(world, BuildKind.Splitter, new Int2(4, 9), Dir.North);
-            Sim.LayRun(world, new Int2(5, 9), Dir.East, 2);    // east out
-            Sim.LayRun(world, new Int2(3, 9), Dir.West, 2);    // west out
+            Sim.LayRun(world, new Int2(3, 9), Dir.East, 1);    // upper back in
+            Sim.Place(world, BuildKind.Splitter, new Int2(4, 9), Dir.East);
+            Sim.LayRun(world, new Int2(5, 9), Dir.East, 2);    // upper front out
+            Sim.LayRun(world, new Int2(5, 8), Dir.East, 2);    // lower front out
             Sim.Tick(world, 1);
 
             Assert.AreEqual(1, world.Belts.LinesAt(new Int2(5, 9)));
-            Assert.AreEqual(1, world.Belts.LinesAt(new Int2(3, 9)));
+            Assert.AreEqual(1, world.Belts.LinesAt(new Int2(5, 8)));
         }
 
         [Test]
@@ -102,17 +97,17 @@ namespace Facet.Tests
         [Test]
         public void AMergedRun_StaysFastAcrossAPipeAndRoundATurn()
         {
-            // A pipe hands on what came into it, and a turn is still the same run: neither should be where a
-            // merged line drops back to one.
+            // A 3-tile pipe hands on what came into it, and a turn is still the same run: neither should be
+            // where a merged line drops back to one.
             SimWorld world = TwoIntoOneShort(out Int2 outletEnd);
-            Sim.Place(world, BuildKind.Pipe, outletEnd + Dir.East.Offset(), Dir.East);   // (7,9), lands on (9,9)
-            Sim.LayRun(world, new Int2(9, 9), Dir.East, 1);
-            Sim.LayRun(world, new Int2(10, 9), Dir.North, 3);   // turns north: (10,9)..(10,11)
+            Sim.Place(world, BuildKind.Pipe, outletEnd + Dir.East.Offset(), Dir.East);   // entry (7,9), exit (9,9), lands on (10,9)
+            Sim.LayRun(world, new Int2(10, 9), Dir.East, 1);
+            Sim.LayRun(world, new Int2(11, 9), Dir.North, 3);   // turns north: (11,9)..(11,11)
             Sim.Tick(world, 1);
 
-            Assert.AreEqual(2, world.Belts.LinesAt(new Int2(9, 9)), "where the pipe lands");
-            Assert.AreEqual(2, world.Belts.LinesAt(new Int2(10, 9)), "round the turn");
-            Assert.AreEqual(2, world.Belts.LinesAt(new Int2(10, 11)), "to the end of the run");
+            Assert.AreEqual(2, world.Belts.LinesAt(new Int2(10, 9)), "where the pipe lands");
+            Assert.AreEqual(2, world.Belts.LinesAt(new Int2(11, 9)), "round the turn");
+            Assert.AreEqual(2, world.Belts.LinesAt(new Int2(11, 11)), "to the end of the run");
         }
 
         [Test]
@@ -181,9 +176,9 @@ namespace Facet.Tests
         private static SimWorld TwoIntoOneShort(out Int2 outletEnd)
         {
             SimWorld world = Sim.NewWorld(20, 12);
-            Sim.LayRun(world, new Int2(4, 8), Dir.North, 1);
             Sim.LayRun(world, new Int2(3, 9), Dir.East, 1);
-            Sim.Place(world, BuildKind.Splitter, new Int2(4, 9), Dir.North);
+            Sim.LayRun(world, new Int2(3, 8), Dir.East, 1);
+            Sim.Place(world, BuildKind.Splitter, new Int2(4, 9), Dir.East);
             Sim.LayRun(world, new Int2(5, 9), Dir.East, 2);
             outletEnd = new Int2(6, 9);
             return world;

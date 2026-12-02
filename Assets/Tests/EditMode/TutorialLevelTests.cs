@@ -117,9 +117,20 @@ namespace Facet.Tests
                 "the west room the map was authored without is now floor, with a vein in it");
             Assert.AreEqual(TerrainKind.Ground, world.Terrain.KindAt(new Int2(5, 2)),
                 "and the floor reaches past the vein");
-            Assert.AreEqual(TerrainKind.Water, world.Terrain.KindAt(WestWall), "with its lane bordered by water");
+            Assert.AreEqual(TerrainKind.Rock, world.Terrain.KindAt(WestWall),
+                "with a rock outer border matching the rest of the map");
+            Assert.AreEqual(TerrainKind.Rock, world.Terrain.KindAt(new Int2(5, 0)),
+                "bottom outer rock border continues across the west area");
+            Assert.AreEqual(TerrainKind.Rock, world.Terrain.KindAt(new Int2(5, 13)),
+                "top outer rock border continues across the west area");
+            Assert.AreEqual(TerrainKind.Ground, world.Terrain.KindAt(new Int2(3, 5)),
+                "no water strip blocks belts between the west ore and the left road");
+            Assert.AreEqual(TerrainKind.Ground, world.Terrain.KindAt(new Int2(3, 9)),
+                "no water strip above the left road either");
             Assert.AreEqual(TerrainKind.Ground, world.Terrain.KindAt(new Int2(10, 7)),
-                "and its doorway opened onto the old map");
+                "and the seam opens smoothly onto the old map");
+            Assert.AreEqual(TerrainKind.Ground, world.Terrain.KindAt(new Int2(10, 3)),
+                "without leaving a rock divider wall between left and right areas");
             Assert.IsTrue(world.Terrain.HasOre(WestVein), "the vein is there to mine");
             Assert.AreEqual(0, world.Enemies.AliveCount);
 

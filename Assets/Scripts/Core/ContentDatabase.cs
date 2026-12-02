@@ -16,8 +16,7 @@ namespace Facet.Core
     {
         None = 0,
 
-        /// <summary>Mines the patch under it and pushes a full shape onto the belt it faces.</summary>
-        Drill = 1,
+        // 1 was retired. Left unused so ContentDatabase.asset keeps its BehaviorKind ordinals.
 
         // 2 was Converter. Retired and not to be reused: the recipe table it read is gone, and splitting
         // is the cutter's behaviour.
@@ -31,10 +30,7 @@ namespace Facet.Core
         /// <summary>Eats any shape and fires it at whatever is in range.</summary>
         Turret = 5,
 
-        /// <summary>Routes by shape: what its filter matches goes out the side it faces, everything else
-        /// out the other wired outlets. Like a splitter it reads its ports off the belts, so it is the
-        /// same hub on a different job.</summary>
-        Sorter = 6,
+        // 6 was Sorter. Retired and not to be reused so ContentDatabase.asset keeps its BehaviorKind ordinals.
 
         // 7 was Assembler. Retired and not to be reused: combining is the stacker's behaviour.
 
@@ -212,7 +208,7 @@ namespace Facet.Core
         /// definition, so a retuned stat changes what the HUD claims.</summary>
         public readonly string Description;
 
-        /// <summary>The machine's own cycle time where it has one: a drill's mine interval, a cutter's
+        /// <summary>The machine's own cycle time where it has one: a cutter's
         /// split, a rotator's turn, a stacker's fuse, a pipe's transit. 0 when the machine has no single
         /// interval (splitter, sorter, turret).</summary>
         public readonly float Interval;
@@ -249,7 +245,7 @@ namespace Facet.Core
         /// </summary>
         public readonly Operators Requires;
 
-        /// <summary>Does this machine's own facing mean anything? A drill pushes onto the cell it faces, a
+        /// <summary>Does this machine's own facing mean anything? A
         /// pipe carries across in its facing, a cutter's cut line is selected by it, a rotator's outlet is
         /// the side it faces, a sorter sends its filtered shape out that side, and a turret's barrel rests
         /// where it faces - all six are placed by aiming them, and a view can draw that facing. False for
@@ -261,7 +257,6 @@ namespace Facet.Core
             => Tile == TileKind.Belt
                || (Behavior != BehaviorKind.None
                    && Behavior != BehaviorKind.Stacker
-                   && Behavior != BehaviorKind.Splitter
                    && Behavior != BehaviorKind.Sink);
 
         public MachineDef(ContentId id, BuildKind build, TileKind tile, BehaviorKind behavior, int cost,
@@ -431,11 +426,6 @@ namespace Facet.Core
                     throw new ArgumentException(
                         "turret row \"" + def.Name + "\" (" + def.Id + ") has no turret definition",
                         "turrets");
-
-                if (def.Behavior == BehaviorKind.Sorter && def.Filter.IsNone)
-                    throw new ArgumentException(
-                        "sorter row \"" + def.Name + "\" (" + def.Id + ") filters for nothing, so it " +
-                        "would route by no rule at all", "machines");
             }
         }
 
@@ -524,13 +514,6 @@ namespace Facet.Core
                     description: "carries one shape per tile · drag to lay a run",
                     interval: 0f, maxHp: 0f),
 
-                // Matched to one belt, so a drill exactly saturates a line: one item every 30 ticks at
-                // 30 Hz, never 31. It mines the full shape, which is the root of every chain on the map.
-                new MachineDef(new ContentId("drill"), BuildKind.Drill, TileKind.Drill, BehaviorKind.Drill,
-                    cost: 10, name: "Drill",
-                    description: "on a shape patch · mines a full shape onto the belt it faces",
-                    interval: 1f, maxHp: 40f),
-
                 // The first operator, and the one the campaign teaches first: 1.5 s per pair, both pieces
                 // out at once, one per lane. A quarter in yields the quarter plus nothing, so cutting
                 // twice is a corollary rather than a rule. The description names the two tiles, because a
@@ -564,19 +547,10 @@ namespace Facet.Core
 
                 new MachineDef(new ContentId("splitter"), BuildKind.Splitter, TileKind.Splitter,
                     BehaviorKind.Splitter, cost: 10, name: "Splitter",
-                    description: "ports read off the belts around it · in/out by their direction",
+                    description: "1x2 balancer · 2 inputs on back, 2 outputs on front · splits, merges, or balances evenly",
                     interval: 0f, maxHp: 40f),
 
-                // Ships filtering for circles: face the Core and anything carrying a circle quadrant can be
-                // sent one way while the rest carries on. Priced under a turret so the routing piece is the
-                // cheap half of "keep one line and another apart". The currency is a complete shape, which
-                // this filter language cannot name - a sorter splits by mineral, not by completeness.
-                new MachineDef(new ContentId("sorter"), BuildKind.Sorter, TileKind.Sorter,
-                    BehaviorKind.Sorter, cost: 12, name: "Sorter",
-                    description: "routes by shape · what its filter matches leaves by the side it faces",
-                    interval: 0f, filter: ShapeFilter.Has(Quad.Circle), maxHp: 45f),
-
-                // The maze tool: cheap per cell, three times a drill's health, and nothing to do. It exists
+                // The maze tool: cheap per cell, high health, and nothing to do. It exists
                 // so an enemy's walk can be shaped - and so a sealed Core is a decision the player can make
                 // and an enemy can undo.
                 new MachineDef(new ContentId("wall"), BuildKind.Wall, TileKind.Wall, BehaviorKind.None,

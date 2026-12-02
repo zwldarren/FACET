@@ -275,9 +275,6 @@ namespace Facet.Core
         {
             switch (step)
             {
-                case TutorialStep.PlaceDrill:
-                    return _machines.CountOf(BuildKind.Drill) > 0;
-
                 case TutorialStep.BankShape:
                     return _economy.TotalBanked > 0;
 
@@ -302,9 +299,6 @@ namespace Facet.Core
 
                 case TutorialStep.Acknowledge:
                     return _acknowledged;
-
-                case TutorialStep.SelectDrill:
-                    return _selected == BuildKind.Drill || _machines.CountOf(BuildKind.Drill) > 0;
 
                 case TutorialStep.SelectBelt:
                     return _selected == BuildKind.Belt || _economy.TotalBanked > 0;
@@ -546,12 +540,6 @@ namespace Facet.Core
             for (int i = 0; i < _machineScratch.Count; i++)
             {
                 MachineSnapshot machine = _machineScratch[i];
-
-                // A sorter's badge is its filter setting, not an item held (<see cref="MachineReading.Badge"/>),
-                // so a two-quadrant filter would read as a half that was never cut - a menu click ticking a
-                // lesson about the cutter's output. Its pieces are on the belts below like anyone else's.
-                if (machine.Behavior == BehaviorKind.Sorter) continue;
-
                 if (machine.Shape.IsHalf || machine.Shape2.IsHalf) return true;
             }
 

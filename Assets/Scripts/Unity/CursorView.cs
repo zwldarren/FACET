@@ -8,7 +8,7 @@ namespace Facet.Game
     /// and facing, a cutter's two tiles and the blade between them, and the two pieces that cutter is about to
     /// make of the item on its way in, a turret's range ring. Green is buildable, amber
     /// means the stockpile cannot cover it, red
-    /// means something is already there (or, for a drill, no shape patch under it) - feedback that makes
+    /// means something is already there (or the ground cannot take a machine) - feedback that makes
     /// dragging a run across an existing build predictable. With nothing selected there is no ghost, because
     /// nothing is being built: the cursor reads. The tile under the pointer carries a border - the accent over
     /// anything worth reading (a building, a vein, a doorway), a plain edge over bare ground - and the info
@@ -25,6 +25,7 @@ namespace Facet.Game
         private Int2 _seenCell = new Int2(int.MinValue, int.MinValue);
         private Int2 _seenInspected = new Int2(int.MinValue, int.MinValue);
         private bool _seenValid;
+        private bool _seenReaches = true;
         private bool _seenAffordable;
         private bool _seenVisible;
         private bool _seenReadable;
@@ -49,10 +50,38 @@ namespace Facet.Game
         /// machine badges are drawn with - so a previewed half is the very figure that will ride the belt.</summary>
         private ShapeIconSet _pieceIcons;
 
+        /// <summary>Shipped building silhouettes matching <see cref="MachineRenderer"/> and
+        /// <see cref="TutorialGuideView"/> so placement previews match placed buildings 1-to-1.</summary>
+        private Vector2[][] _cutterBodies;
+        private Vector2[] _operatorBody;
+        private Vector2[] _turretBody;
+        private Vector2[] _splitterHub;
+        private Vector2[] _sinkBody;
+        private Vector2[] _sinkHole;
+        private readonly Vector2[] _barrel = new Vector2[4];
+
         protected override Palette.Layer Layer => Colors.CursorLayer;
 
         protected override void OnInitialized()
-            => _pieceIcons = Colors.ShapeIcons(Colors.Items.Radius, Colors.OutlinePixels);
+        {
+            _pieceIcons = Colors.ShapeIcons(Colors.Items.Radius, Colors.OutlinePixels);
+            Palette.MachineLook look = Colors.Machines;
+            float corner = look.CornerRadius;
+
+            _cutterBodies = new Vector2[4][];
+            for (int facing = 0; facing < _cutterBodies.Length; facing++)
+                _cutterBodies[facing] = ProcMesh.Rounded(
+                    MachineRenderer.CutterBodyFigure((Dir)facing, look.OperatorRadius), corner);
+
+            _operatorBody = ProcMesh.Rounded(ProcMesh.RegularPolygon(6, look.OperatorRadius, 30f), corner);
+            _turretBody = ProcMesh.Rounded(ProcMesh.RegularPolygon(8, look.TurretRadius), corner);
+            _splitterHub = ProcMesh.Rounded(
+                ProcMesh.RegularPolygon(4, look.SplitterHubHalfSize * 1.4143f, 45f), corner);
+            _sinkBody = ProcMesh.Rounded(
+                ProcMesh.RegularPolygon(4, (0.5f - look.SinkInset) * 1.4143f, 45f), corner);
+            _sinkHole = ProcMesh.Rounded(
+                ProcMesh.RegularPolygon(4, look.SinkHoleHalfSize * 1.4143f, 45f), corner * 0.6f);
+        }
 
         protected override void Observe(in ViewFrame frame)
         {
@@ -65,6 +94,7 @@ namespace Facet.Game
             bool visible = World.TileGrid.InBounds(cell);
             bool readable = visible && World.CanInspect(cell);
             bool valid = kind.HasValue && visible && World.CanPlace(kind.Value, cell, direction);
+            bool reaches = !kind.HasValue || !visible || World.TurretReachesEnemies(cell, kind.Value);
             bool affordable = kind.HasValue && World.Economy.CanAfford(kind.Value);
 
             // What the selected cutter would cut of the item on its way in, read here rather than when the ghost
@@ -93,7 +123,7 @@ namespace Facet.Game
                 pinnedTurret = machine.Build;
 
             if (visible == _seenVisible && cell == _seenCell && valid == _seenValid &&
-                affordable == _seenAffordable && shapes == _seenShapes &&
+                reaches == _seenReaches && affordable == _seenAffordable && shapes == _seenShapes &&
                 kind == _seenKind && direction == _seenDirection &&
                 readable == _seenReadable && inspected == _seenInspected &&
                 straight == _seenStraight && displaced == _seenDisplaced &&
@@ -103,6 +133,7 @@ namespace Facet.Game
             _seenCell = cell;
             _seenInspected = inspected;
             _seenValid = valid;
+            _seenReaches = reaches;
             _seenAffordable = affordable;
             _seenVisible = visible;
             _seenReadable = readable;
@@ -176,32 +207,49 @@ namespace Facet.Game
                 // arrow would promise what Q/E cannot turn.
                 Color body = edge;
                 body.a = look.BodyAlpha;
+                BehaviorKind behavior = World.Content.Machine(kind).Behavior;
+                float stroke = t * 0.55f;
 
-                if (World.Content.Machine(kind).Behavior == BehaviorKind.Cutter)
+                switch (behavior)
                 {
-                    AppendCutterGhost(_seenCell, _seenDirection, edge, body, t);
-                    return;
+                    case BehaviorKind.Cutter:
+                        AppendCutterGhost(_seenCell, _seenDirection, edge, body, t);
+                        return;
+
+                    case BehaviorKind.Sink:
+                        AppendSinkGhost(_seenCell, edge, body, stroke);
+                        return;
+
+                    case BehaviorKind.Turret:
+                        AppendTurretGhost(centre, _seenDirection, body, edge, stroke);
+                        break;
+
+                    case BehaviorKind.Pipe:
+                        AppendPipeGhost(_seenCell, _seenDirection, body, edge, t);
+                        break;
+
+                    case BehaviorKind.Splitter:
+                        AppendSplitterGhost(_seenCell, _seenDirection, edge, body, t);
+                        return;
+
+                    case BehaviorKind.Rotator:
+                    case BehaviorKind.Stacker:
+                        AppendPolygon(_operatorBody, centre, body, edge, stroke);
+                        if (behavior == BehaviorKind.Stacker) AppendStackPreview(_seenCell);
+                        break;
+
+                    default:
+                        AppendBodyQuad(_seenCell, body, look.BodyInset);
+                        if (HasFacing(kind))
+                            AppendChevron(centre, _seenDirection,
+                                look.ChevronBack, look.ChevronHalfWidth, look.ChevronLength, edge);
+                        break;
                 }
-
-                if (World.Content.Machine(kind).Behavior == BehaviorKind.Sink)
-                {
-                    AppendSinkGhost(_seenCell, edge, body);
-                    return;
-                }
-
-                AppendBodyQuad(_seenCell, body, look.BodyInset);
-
-                if (HasFacing(kind))
-                {
-                    AppendChevron(centre, _seenDirection,
-                        look.ChevronBack, look.ChevronHalfWidth, look.ChevronLength, edge);
-                }
-
-                if (World.Content.Machine(kind).Behavior == BehaviorKind.Stacker) AppendStackPreview(_seenCell);
             }
 
             if (World.Content.IsTurret(kind))
-                AppendRangeRing(Centre(_seenCell), kind, _seenValid ? Colors.RangeRing : Colors.CursorBlocked);
+                AppendRangeRing(Centre(_seenCell), kind,
+                    _seenValid && _seenReaches ? Colors.RangeRing : Colors.CursorBlocked);
         }
 
         /// <summary>
@@ -236,27 +284,33 @@ namespace Facet.Game
             var middle = new Vector2(cell.X + 0.5f, cell.Y + 0.5f);
             var laneMiddle = new Vector2(laneCell.X + 0.5f, laneCell.Y + 0.5f);
 
-            // The second tile: tinted like the first and carrying its own body, but deliberately without a
-            // border of its own - the border is the tile the click lands on, and two of them would read as
-            // two machines rather than as one.
+            // The second tile: tinted like the first so both tiles of the footprint read clearly.
             Color tint = edge;
             tint.a = look.FillAlpha;
             AppendQuad(new Vector2(laneCell.X, laneCell.Y), new Vector2(laneCell.X + 1f, laneCell.Y),
                 new Vector2(laneCell.X + 1f, laneCell.Y + 1f), new Vector2(laneCell.X, laneCell.Y + 1f), tint);
 
-            AppendBodyQuad(cell, body, look.BodyInset);
-            AppendBodyQuad(laneCell, body, look.BodyInset);
+            // Unified 2-tile cutter silhouette so it reads as one machine spanning two lanes.
+            int facingIndex = (int)facing;
+            if (_cutterBodies != null && facingIndex >= 0 && facingIndex < _cutterBodies.Length)
+                AppendPolygon(_cutterBodies[facingIndex], middle, body, edge, borderThickness * 0.55f);
+            else
+            {
+                AppendBodyQuad(cell, body, look.BodyInset);
+                AppendBodyQuad(laneCell, body, look.BodyInset);
+            }
 
-            // The blade: the item's own centre line along the flow, where the cut is made - through the middle
-            // of the lane the belt runs in, not between the machine's two tiles. The second tile is where the
-            // displaced half is dropped, one lane over.
-            AppendLane(middle - flow * 0.5f, middle + flow * 0.5f, borderThickness * 0.5f, edge);
+            // Prominent blade down the primary lane, along the flow, where the cut is made.
+            AppendLane(middle - flow * 0.24f, middle + flow * 0.24f, borderThickness * 0.65f, edge);
 
-            // A chevron in each lane, at the front where the belt leaves: the same "this way" a belt wears, so
-            // the two lanes the machine forks into read as two belts rather than as one body with a mark.
-            var ahead = flow * look.ChevronOffset;
-            AppendChevron(middle + ahead, facing, look.ChevronBack, look.ChevronHalfWidth, look.ChevronLength, edge);
-            AppendChevron(laneMiddle + ahead, facing, look.ChevronBack, look.ChevronHalfWidth, look.ChevronLength, edge);
+            // Input chevron at the back of the primary lane (pointing into the blade) + two output
+            // chevrons at the front of both lanes so input vs. output is unmistakable before clicking.
+            AppendChevron(middle - flow * 0.38f, facing,
+                look.ChevronBack * 0.9f, look.ChevronHalfWidth * 1.05f, look.ChevronLength * 1.05f, edge);
+            AppendChevron(middle + flow * 0.36f, facing,
+                look.ChevronBack * 0.9f, look.ChevronHalfWidth * 1.05f, look.ChevronLength * 1.05f, edge);
+            AppendChevron(laneMiddle + flow * 0.36f, facing,
+                look.ChevronBack * 0.9f, look.ChevronHalfWidth * 1.05f, look.ChevronLength * 1.05f, edge);
 
             // What it would cut, each piece on the tile it leaves by: the lane the belt fed for the piece that
             // runs straight on, and the second tile's lane for the one that leaves a lane over.
@@ -292,20 +346,117 @@ namespace Facet.Game
         /// nothing comes out. The four inward arrows say both halves of that before the click, and they are
         /// the same marks the placed machine wears, so the ghost and the building it becomes agree.
         /// </summary>
-        private void AppendSinkGhost(Int2 cell, Color edge, Color body)
+        private void AppendTurretGhost(Vector2 centre, Dir direction, Color body, Color edge, float stroke)
+        {
+            Palette.MachineLook look = Colors.Machines;
+            AppendPolygon(_turretBody, centre, body, edge, stroke);
+
+            Vec2 forward2 = direction.ToVec();
+            var forward = new Vector2(forward2.X, forward2.Y);
+            var right = new Vector2(-forward.y, forward.x);
+            Vector2 tip = centre + forward * look.BarrelLength;
+            float half = look.BarrelHalfWidth;
+
+            _barrel[0] = tip - right * half;
+            _barrel[1] = tip + right * half;
+            _barrel[2] = centre + right * half;
+            _barrel[3] = centre - right * half;
+            AppendPolygon(_barrel, Vector2.zero, body, edge, stroke);
+        }
+
+        private void AppendPipeGhost(Int2 cell, Dir direction, Color body, Color edge, float borderThickness)
+        {
+            Palette.MachineLook look = Colors.Machines;
+            Palette.CursorLook cursorLook = Colors.Cursor;
+            Vector2 centre = Centre(cell);
+            Vec2 forward2 = direction.ToVec();
+            var forward = new Vector2(forward2.X, forward2.Y);
+            var right = new Vector2(-forward.y, forward.x);
+
+            Int2 exitCell = cell + direction.Offset() * 2;
+            Vector2 exitCentre = Centre(exitCell);
+
+            // Highlight the exit tile (tile 2) with the same footprint tint and border as tile 0,
+            // leaving the jumped middle tile (tile 1) clear so anything underneath remains visible.
+            Color tint = edge;
+            tint.a = cursorLook.FillAlpha;
+            AppendQuad(new Vector2(exitCell.X, exitCell.Y), new Vector2(exitCell.X + 1f, exitCell.Y),
+                new Vector2(exitCell.X + 1f, exitCell.Y + 1f), new Vector2(exitCell.X, exitCell.Y + 1f), tint);
+            AppendBorder(new Vector2(exitCell.X, exitCell.Y), 1f, borderThickness, 0f, edge);
+
+            Vector2 entry = centre - forward * 0.5f;
+            Vector2 rise = centre + forward * 0.5f;
+            Vector2 drop = centre + forward * 1.5f;
+            Vector2 exit = centre + forward * 2.5f;
+
+            // Entry bed + IN chevron (tile 0), elevated bridge rails + collars (tile 1), exit bed + OUT chevron (tile 2).
+            AppendLane(entry, rise, Colors.Belts.HalfWidth, body);
+            AppendLane(drop, exit, Colors.Belts.HalfWidth, body);
+            AppendChevron(centre, direction, look.ChevronBack, look.ChevronHalfWidth, look.ChevronLength, edge);
+            AppendChevron(exitCentre, direction, look.ChevronBack, look.ChevronHalfWidth, look.ChevronLength, edge);
+
+            AppendLane(rise + right * look.PipeRailOffset, drop + right * look.PipeRailOffset,
+                look.PipeRailWidth, edge);
+            AppendLane(rise - right * look.PipeRailOffset, drop - right * look.PipeRailOffset,
+                look.PipeRailWidth, edge);
+            AppendLane(rise + right * look.PipeCollarHalfWidth, rise - right * look.PipeCollarHalfWidth,
+                look.PipeCollarThickness, edge);
+            AppendLane(drop + right * look.PipeCollarHalfWidth, drop - right * look.PipeCollarHalfWidth,
+                look.PipeCollarThickness, edge);
+        }
+
+        private void AppendSplitterGhost(Int2 cell, Dir facing, Color edge, Color body, float borderThickness)
         {
             Palette.CursorLook look = Colors.Cursor;
             Palette.MachineLook machine = Colors.Machines;
+
+            Dir lane = MachineFootprint.LaneOf(facing);
+            Int2 laneCell = cell + lane.Offset();
+
+            var flow = new Vector2(facing.ToVec().X, facing.ToVec().Y);
+            var middle = new Vector2(cell.X + 0.5f, cell.Y + 0.5f);
+            var laneMiddle = new Vector2(laneCell.X + 0.5f, laneCell.Y + 0.5f);
+            Vector2 midBetween = (middle + laneMiddle) * 0.5f;
+
+            Color tint = edge;
+            tint.a = look.FillAlpha;
+            AppendQuad(new Vector2(laneCell.X, laneCell.Y), new Vector2(laneCell.X + 1f, laneCell.Y),
+                new Vector2(laneCell.X + 1f, laneCell.Y + 1f), new Vector2(laneCell.X, laneCell.Y + 1f), tint);
+            AppendBorder(new Vector2(laneCell.X, laneCell.Y), 1f, borderThickness, 0f, edge);
+
+            float stroke = borderThickness * 0.55f;
+            AppendPolygon(_cutterBodies[(int)facing], middle, body, edge, stroke);
+
+            // Central cross-balance bar + diamond hub matching MachineRenderer.
+            AppendLane(middle, laneMiddle, borderThickness * 0.65f, edge);
+            AppendPolygon(ProcMesh.RegularPolygon(4, 0.14f, 0f), midBetween, edge, edge, stroke * 0.5f);
+
+            // 2 back IN chevrons and 2 front OUT chevrons.
+            AppendChevron(middle - flow * 0.34f, facing,
+                machine.ChevronBack * 0.82f, machine.ChevronHalfWidth, machine.ChevronLength, Colors.HudAccent);
+            AppendChevron(laneMiddle - flow * 0.34f, facing,
+                machine.ChevronBack * 0.82f, machine.ChevronHalfWidth, machine.ChevronLength, Colors.HudAccent);
+            AppendChevron(middle + flow * 0.34f, facing,
+                machine.ChevronBack * 0.82f, machine.ChevronHalfWidth, machine.ChevronLength, edge);
+            AppendChevron(laneMiddle + flow * 0.34f, facing,
+                machine.ChevronBack * 0.82f, machine.ChevronHalfWidth, machine.ChevronLength, edge);
+        }
+
+        private void AppendSinkGhost(Int2 cell, Color edge, Color body, float stroke)
+        {
+            Palette.MachineLook machine = Colors.Machines;
             var centre = Centre(cell);
 
-            AppendBodyQuad(cell, body, look.BodyInset);
+            AppendPolygon(_sinkBody, centre, body, edge, stroke);
+            Color pitFill = Colors.Outline;
+            pitFill.a = 0.72f;
+            AppendPolygon(_sinkHole, centre, pitFill, edge, stroke);
 
-            // The pit, in the cursor's own colour: a hole is the whole readout, and it has to be as visible as
-            // the border around it at every zoom - which a fill alpha would not be.
-            float pit = machine.SinkHoleHalfSize;
-            AppendQuad(
-                new Vector2(centre.x - pit, centre.y - pit), new Vector2(centre.x + pit, centre.y - pit),
-                new Vector2(centre.x + pit, centre.y + pit), new Vector2(centre.x - pit, centre.y + pit), edge);
+            // Crossed disposal X inside the pit matching MachineRenderer, MachineDemo, and BuildIcons.
+            float arm = machine.SinkHoleHalfSize * 0.62f;
+            float xStroke = stroke * 0.85f;
+            AppendLane(centre + new Vector2(-arm, -arm), centre + new Vector2(arm, arm), xStroke, edge);
+            AppendLane(centre + new Vector2(-arm, arm), centre + new Vector2(arm, -arm), xStroke, edge);
 
             for (int i = 0; i < 4; i++)
             {

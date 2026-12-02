@@ -328,7 +328,7 @@ namespace Facet.Core
         /// <summary>
         /// The terrain array stating ore, which no writer in the game produces - painting writes a vein
         /// as an ore-list entry and leaves the ground under it plain. Two ways to get here: with <em>no</em>
-        /// vein listed the world still gets an ore tile, one only a drill may stand on and that yields
+        /// vein listed the world still gets an ore tile that yields
         /// nothing; with a vein already listed, the byte duplicates the entry and leaves an ore tile behind
         /// the moment that entry is removed by hand.
         /// </summary>
@@ -345,7 +345,7 @@ namespace Facet.Core
                 string why = map.PatchClaims(cell)
                     ? " as well as the vein listed there - a vein is the ore list's entry, and the ground " +
                       "under one is plain"
-                    : " and no vein is listed there - a drill would stand on it and mine nothing";
+                    : " and no vein is listed there - a belt on it would mine nothing";
 
                 into.Add(new MapProblem(MapProblemKind.OreInTerrain, cell,
                     map.Name + ": the terrain array says Ore at " + cell + why));
@@ -460,8 +460,7 @@ namespace Facet.Core
             }
         }
 
-        /// <summary>Ore no belt can reach: a vein behind rock or water is a drill nobody can feed, and a
-        /// player only finds that out after buying the drill.</summary>
+        /// <summary>Ore no belt can reach: a vein behind rock or water cannot be mined or fed.</summary>
         private static void CheckOre(MapDefinition map, TerrainKind[] ground, bool[] transport,
             List<MapProblem> into)
         {

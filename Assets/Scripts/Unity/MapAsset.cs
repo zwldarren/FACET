@@ -35,7 +35,7 @@ namespace Facet.Game
         public struct OreCell
         {
             public Vector2Int Cell;
-            [Tooltip("The mineral this tile yields. A drill mines it as the full shape of that mineral.")]
+            [Tooltip("The mineral this tile yields. A belt laid on it mines it as the full shape of that mineral.")]
             public Quad Mineral;
         }
 
@@ -172,10 +172,10 @@ namespace Facet.Game
         [Serializable]
         public sealed class TutorialTaskRow
         {
-            [Tooltip("What has to be true of the run for this line to tick: a drill standing, a complete shape " +
+            [Tooltip("What has to be true of the run for this line to tick: a complete shape " +
                 "really banked at the Core, a turret with a round in its chamber, a half anywhere, a turret " +
                 "chambering a half.")]
-            public TutorialStep Step = TutorialStep.PlaceDrill;
+            public TutorialStep Step = TutorialStep.Acknowledge;
 
             [Tooltip("The line as the HUD prints it, one or two short sentences. The HUD's font has no en or " +
                 "em dash - write a hyphen.")]
@@ -1069,8 +1069,7 @@ namespace Facet.Game
                 if (row == null)
                 {
                     // A hole in the list is not a line: the step no rule answers can never tick, so a null
-                    // row stops the lesson on that line instead of ticking itself - which is what
-                    // PlaceDrill would do the moment any drill stands. The text says so rather than printing a
+                    // row stops the lesson on that line instead of ticking itself. The text says so rather than printing a
                     // blank the player is told to act on; Validate() reports it as well.
                     tasks[i] = new TutorialTask(TutorialScript.NoStep, "(task line missing)", null, null,
                         false);

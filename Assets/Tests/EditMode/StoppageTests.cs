@@ -50,8 +50,7 @@ namespace Facet.Tests
             // holds it and stops - a stall, not a dead end, because no belt is parked anywhere.
             SimWorld world = Sim.NewWorld(20, 12);
             world.Terrain.SetOre(new Int2(4, 4), Quad.Circle);
-            Sim.Place(world, BuildKind.Drill, new Int2(4, 4), Dir.North);
-            Sim.LayRun(world, new Int2(4, 5), Dir.North, 1);          // into the cutter's fed tile
+            Sim.LayRun(world, new Int2(4, 4), Dir.North, 2);          // mines at (4,4) and feeds the cutter
             Sim.Place(world, BuildKind.Cutter, new Int2(4, 6), Dir.North);
             Sim.LayRun(world, new Int2(4, 7), Dir.North, 1);          // the lane that keeps its piece
             Sim.Place(world, BuildKind.Sink, new Int2(4, 8), Dir.North);

@@ -1,42 +1,92 @@
 namespace Facet.Core
 {
     /// <summary>
-    /// The balancer: one hub whose four ports are read off the belts around it every tick - a belt
-    /// pointing in is an input, any other an output. It holds one item and pushes it round-robin
-    /// across the outputs, skipping full or jammed ones: balanced distribution by default, backpressure
-    /// (not loss) when every outlet is blocked.
+    /// Classic 1x2 across-the-flow balancer (Factorio / Shapez style): stands on two parallel lanes,
+    /// takes from the back of either lane (alternating fairly so 2-to-1 merges never starve a lane),
+    /// and deals round-robin out the front of both lanes (skipping a blocked or unwired lane).
+    /// Handles 1-to-2 splitting, 2-to-1 merging, and 2-to-2 balancing with one intuitive directional body.
     /// </summary>
     internal sealed class SplitterBehavior : IMachineBehavior
     {
         public void Step(ref MachineState splitter, Int2 cell, in MachineTickContext ctx)
         {
             MachineDef def = ctx.Content.Machine(splitter.Build);
+            Dir front = splitter.Direction;
+            Dir back = front.Opposite();
+            Int2 laneCell = cell + MachineFootprint.LaneOf(front).Offset();
 
-            MachineDelivery.TryJamWrongDelivery(ctx.Belts, cell, splitter.Direction, in def);
+            // Jam any diet-refused delivery arriving on either back input.
+            JamWrongOnBack(ctx.Belts, cell, back, in def);
+            JamWrongOnBack(ctx.Belts, laneCell, back, in def);
 
-            // Push first, so a hub that empties can take again in the same tick. Round-robin across the
-            // outlets - the shared rule every ported machine uses.
+            // Push first, so a balancer that empties can take again in the same tick.
+            // Bit 0 of Rotation tracks the next output lane (0 = home, 1 = laneCell).
             if (!splitter.Carried.IsEmpty &&
-                MachineDelivery.TryPushOut(ctx.Belts, ref splitter, cell, splitter.Carried))
+                TryPushBalanced(ctx.Belts, ref splitter, cell, laneCell, front))
                 splitter.Carried = Shape.None;
 
-            // Still holding: every outlet it may use is full or jammed. That is a stoppage the belts behind
-            // it cannot see - the hub takes nothing, so nothing upstream is ever "blocked" - which is why it
-            // is counted here. Counted, though, only when there is no outlet at all: an outlet that is full
-            // is backpressure, and what has actually stopped is further down the line - a jam, a dead end,
-            // or a consumer that is simply full (a loaded gun, and this whole line with it).
             if (!splitter.Carried.IsEmpty)
             {
-                MachineClock.Waiting(ref splitter,
-                    waiting: !MachineDelivery.HasOutlet(ctx.Belts, cell, DirMask.All));
+                bool hasOutlet = MachineDelivery.IsOutput(ctx.Belts, cell, front)
+                              || MachineDelivery.IsOutput(ctx.Belts, laneCell, front);
+                MachineClock.Waiting(ref splitter, waiting: !hasOutlet);
                 return;
             }
 
             MachineClock.Waiting(ref splitter, waiting: false);
 
-            // Take from any side that delivers, in the same fixed order every ported machine uses.
-            if (MachineDelivery.TryTakeInput(ctx.Belts, cell, in def, out Shape shape))
+            // Take fairly from the back of either lane. Bit 1 of Rotation tracks the next input lane.
+            if (TryTakeBalanced(ctx.Belts, ref splitter, cell, laneCell, back, in def, out Shape shape))
                 splitter.Carried = shape;
+        }
+
+        private static bool TryPushBalanced(BeltField belts, ref MachineState splitter,
+            Int2 home, Int2 laneCell, Dir front)
+        {
+            int first = splitter.Rotation & 1;
+            int inBit = splitter.Rotation & 2;
+
+            for (int k = 0; k < 2; k++)
+            {
+                int lane = (first + k) & 1;
+                Int2 tile = lane == 0 ? home : laneCell;
+                if (!MachineDelivery.TryPushOutSide(belts, tile, front, splitter.Carried)) continue;
+
+                splitter.Rotation = inBit | ((lane ^ 1) & 1);
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool TryTakeBalanced(BeltField belts, ref MachineState splitter,
+            Int2 home, Int2 laneCell, Dir back, in MachineDef def, out Shape shape)
+        {
+            shape = Shape.None;
+            int first = (splitter.Rotation >> 1) & 1;
+            int outBit = splitter.Rotation & 1;
+
+            for (int k = 0; k < 2; k++)
+            {
+                int lane = (first + k) & 1;
+                Int2 tile = lane == 0 ? home : laneCell;
+                if (!MachineDelivery.TryReadyAt(belts, tile, back, rejectJammed: true,
+                        out Int2 neighbour, out BeltState state)) continue;
+                if (!MachineDelivery.Eats(in def, state.Item)) continue;
+
+                belts.TryTakeItem(neighbour, out shape);
+                splitter.Rotation = (((lane ^ 1) & 1) << 1) | outBit;
+                return true;
+            }
+
+            return false;
+        }
+
+        private static void JamWrongOnBack(BeltField belts, Int2 tile, Dir back, in MachineDef def)
+        {
+            if (MachineDelivery.TryReadyAt(belts, tile, back, rejectJammed: false,
+                    out Int2 neighbour, out BeltState state) && !MachineDelivery.Eats(in def, state.Item))
+                belts.TryJam(neighbour);
         }
     }
 }

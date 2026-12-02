@@ -33,7 +33,7 @@ namespace Facet.Tests
         public static readonly Shape Square = Shape.Full(Quad.Square);
 
         /// <summary>The top half of a circle: the piece a horizontal cut of a full circle puts above the
-        /// line, and what a drill's circle becomes after one cut.</summary>
+        /// line, and what a mined circle becomes after one cut.</summary>
         public static readonly Shape TopHalfCircle = Shape.Of(Quad.Circle, Quad.Circle, Quad.Empty, Quad.Empty);
 
         public static readonly Shape BottomHalfCircle = Shape.Of(Quad.Empty, Quad.Empty, Quad.Circle, Quad.Circle);
@@ -67,7 +67,7 @@ namespace Facet.Tests
         /// test today's map file rather than the simulation. A corridor down the north side (rock at (4,10)
         /// and (6,10), each eleven tiles tall) makes a wave walk a straight lane into the Core's north face.
         /// Two circle veins: one beside the Core for the economy line, one feeding the operator chain a
-        /// player actually builds - drill &gt; cutter &gt; turret - whose gun sits four tiles off the lane,
+        /// player actually builds - belt on ore &gt; cutter &gt; turret - whose gun sits four tiles off the lane,
         /// inside its 7-tile range and outside the 2.5 tiles a Runner notices a machine from. Two Runners a
         /// wave, two waves a table, and a budget that pays for the opening: the whole opening costs 64
         /// (14 for the economy line, 50 for the defence), so 80 leaves a little to spare.
@@ -99,29 +99,26 @@ namespace Facet.Tests
         public static SimWorld Rig() => new SimWorld(RigMap(), new SimConfig());
 
         /// <summary>
-        /// The rig's economy line: a drill on the Core-side vein at (12,6) pushing west onto four belts that
-        /// run into the Core's east side - fourteen circles, four of them the line home.
+        /// The rig's economy line: a belt on the Core-side vein at (12,6) running west onto four more belts
+        /// that run into the Core's east side.
         /// </summary>
         public static void BuildRigEconomy(SimWorld world)
         {
-            Place(world, BuildKind.Drill, new Int2(12, 6), Dir.West);
-            LayRun(world, new Int2(11, 6), Dir.West, 4);          // (11,6) .. (8,6), into the Core
+            LayRun(world, new Int2(12, 6), Dir.West, 5);          // (12,6) .. (8,6), mines at (12,6) into the Core
         }
 
         /// <summary>
-        /// The rig's defence: a drill on the second vein at (12,9) pushing west onto one belt into the back of
+        /// The rig's defence: a belt on the second vein at (12,9) running west onto one belt into the back of
         /// a <b>cutter</b> at (10,9) that flows west, so the cut runs top from bottom and both pieces leave by
         /// the front of their own tile. The displaced top piece turns up the map and then east into the
         /// <b>turret</b> at (9,11) - four tiles from the lane's column - and the piece that keeps the lane
         /// leaves onto a dead-ended belt, a visible queue rather than a lost half. <paramref name="trunk"/> is
-        /// the input run's first cell, where a jam goes in.
+        /// the input run's belt into the cutter, where a jam goes in.
         /// </summary>
         public static void BuildRigDefence(SimWorld world, out Int2 trunk)
         {
-            Place(world, BuildKind.Drill, new Int2(12, 9), Dir.West);
-            Int2 runStart = new Int2(11, 9);
-            LayRun(world, runStart, Dir.West, 1);                 // (11,9), into the cutter's back
-            trunk = runStart;
+            LayRun(world, new Int2(12, 9), Dir.West, 2);          // (12,9) mines, (11,9) into the cutter's back
+            trunk = new Int2(11, 9);
 
             Place(world, BuildKind.Cutter, new Int2(10, 9), Dir.West);
             LayRun(world, new Int2(9, 10), Dir.West, 1);          // the top half out of the lane tile's front

@@ -4,7 +4,7 @@ namespace Facet.Core
 {
     /// <summary>All the build-mode input state: the selection (or none - the inspect cursor), the ghost's
     /// facing, and the press/drag state machine that decides *where* things land. It lives in the simulation
-    /// because placement is a rule (a drill only on a patch, a belt needs a direction); the view only reads
+    /// because placement is a rule (a belt needs a direction, a machine needs plain ground); the view only reads
     /// <see cref="Selected"/> and <see cref="PlacementDirection"/> to draw the ghost.
     ///
     /// A belt drag lays nothing on the press - the path grows a tile at a time and only cells this drag owns
@@ -257,15 +257,7 @@ namespace Facet.Core
         /// A filter that routes nothing is refused: <see cref="ShapeFilter.None"/> would leave the machine
         /// taking items it can never send anywhere, which stalls a line with no explanation.
         /// </summary>
-        public bool SetFilter(Int2 cell, ShapeFilter filter)
-        {
-            if (filter.IsNone) return false;
-            if (!_machines.TryGet(cell, out MachineState machine)) return false;
-            if (_content.Machine(machine.Build).Behavior != BehaviorKind.Sorter) return false;
-
-            _machines.RefAt(cell).Filter = filter;
-            return true;
-        }
+        public bool SetFilter(Int2 cell, ShapeFilter filter) => false;
 
         /// <summary>Change the selection outside the press/release gesture. The HUD's build bar and a number
         /// key come through this same door - the next tick carries the change in
@@ -324,8 +316,8 @@ namespace Facet.Core
         public void Apply(InputCommand cmd)
         {
             // The press decides what is being built; the selection waits for the next gesture. Updating it
-            // mid-drag would re-purpose the gesture: aiming a drill, tapping the belt key and letting go
-            // would lay a belt run instead of placing the drill. The ghost shows what the release will
+            // mid-drag would re-purpose the gesture: aiming a machine, tapping the belt key and letting go
+            // would lay a belt run instead of placing the machine. The ghost shows what the release will
             // build.
             ApplySelection(cmd);
 
@@ -376,7 +368,7 @@ namespace Facet.Core
                     // The first step leaves the press cell, so it decides which side of a machine under the
                     // press the run leaves from: point that machine at the run before laying it, or the run
                     // and the machine disagree.
-                    if (_dragCell == _pressCell) PointMachineAtTheRun(cmd.CursorCell);
+                    // Belt drag started from a machine tile: just continue laying the belt run.
                     LayPath(cmd.CursorCell);
                 }
             }
@@ -447,22 +439,6 @@ namespace Facet.Core
 
             _dragCell = cur;
             _dragCellIsOurs = curIsOurs;
-        }
-
-        /// <summary>Point the machine standing on the press cell at the run just drawn out of it. A run
-        /// leaving a machine's own cell can only be that machine's output - a belt that *feeds* a machine
-        /// points into it, so it was drawn from the other end - so the machine turns to face the run whatever
-        /// way the player aimed it.
-        ///
-        /// Without this a drill placed by a plain click keeps the ghost's default facing (east) and mines
-        /// nothing into a run drawn north or south, which reads as "belts only work left and right". Drills
-        /// and pipes only: their facing *is* their output. A turret eats from all four sides.</summary>
-        private void PointMachineAtTheRun(Int2 cursorCell)
-        {
-            if (!_machines.TryGet(_pressCell, out MachineState machine)) return;
-            if (machine.Kind != TileKind.Drill && machine.Kind != TileKind.Pipe) return;
-
-            _machines.RefAt(_pressCell).Direction = DominantDirection(_pressCell, cursorCell);
         }
 
         /// <summary>The way a drag points a single-tile building: whichever axis it ran further along,

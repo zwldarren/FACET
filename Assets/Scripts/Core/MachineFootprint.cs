@@ -17,24 +17,37 @@ namespace Facet.Core
     /// </summary>
     public static class MachineFootprint
     {
-        /// <summary>How many tiles a machine of this behaviour stands on: two for the cutter, one for
-        /// everything else.</summary>
-        public static int Tiles(BehaviorKind behavior) => behavior == BehaviorKind.Cutter ? 2 : 1;
+        /// <summary>How many tiles a machine of this behaviour stands on: two for the cutter and splitter
+        /// (1x2 across the flow) and two for the pipe (entry and exit tiles spanning a 3-tile bridge over an
+        /// unowned middle tile), one for everything else.</summary>
+        public static int Tiles(BehaviorKind behavior)
+            => behavior == BehaviorKind.Cutter
+               || behavior == BehaviorKind.Splitter
+               || behavior == BehaviorKind.Pipe
+                ? 2
+                : 1;
 
         /// <summary>
-        /// The tile beside the one a machine stands on, for a behaviour that stands on two. False for
-        /// everything else, so a caller can ask without knowing which behaviours those are.
+        /// The second occupied tile of a two-tile machine: for a cutter or splitter, one lane to its right;
+        /// for a pipe, two tiles ahead in its facing (the exit tile, leaving the middle tile free for anything
+        /// else). False for single-tile machines.
         /// </summary>
         public static bool TrySecond(BehaviorKind behavior, Int2 cell, Dir facing, out Int2 second)
         {
-            if (Tiles(behavior) == 1)
+            if (behavior == BehaviorKind.Cutter || behavior == BehaviorKind.Splitter)
             {
-                second = default;
-                return false;
+                second = cell + LaneOf(facing).Offset();
+                return true;
             }
 
-            second = cell + LaneOf(facing).Offset();
-            return true;
+            if (behavior == BehaviorKind.Pipe)
+            {
+                second = cell + facing.Offset() * 2;
+                return true;
+            }
+
+            second = default;
+            return false;
         }
 
         /// <summary>

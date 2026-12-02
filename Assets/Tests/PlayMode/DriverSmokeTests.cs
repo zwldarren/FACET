@@ -767,28 +767,18 @@ namespace Facet.PlayTests
             Assert.IsNotNull(picker, "the card carries the sorter's picker band");
             Assert.IsFalse(picker.gameObject.activeSelf, "which is down while the card reads ground");
 
-            // Now a sorter: the one machine whose card grows, because its routing rule is the player's and the
-            // picker is where it is set. One frame for the card to see the pin.
             var cell = new Int2(21, 10);
             SimWorld world = driver.World;
-            Assert.IsTrue(world.TryPlace(BuildKind.Sorter, cell, Dir.East), "the fixture's map takes a sorter");
+            Assert.IsTrue(world.TryPlace(BuildKind.Rotator, cell, Dir.East), "the fixture's map takes a rotator");
 
             // The pin is input: the same command the cursor's click sends.
             world.Tick(new InputCommand(cursorCell: cell, inspectPressed: true));
             yield return null;
 
-            Assert.IsTrue(picker.gameObject.activeSelf, "a sorter's card wears the picker");
-            Rect grown = HudLayout.Info(Screen.width, Screen.height, s, true);
-            Assert.Greater(info.sizeDelta.y, grown.height - 0.5f,
-                "the card grows by at least the band's height");
-            Assert.Greater(grown.height, laid.height, "which is taller than the base card");
-
-            // The note under the band wraps, so the card grows again by the lines it took - and it is the
-            // layout's height, not the asset's, that says where the card ends.
-            Assert.Greater(hud.InfoExtra, 0f, "and the rows that wrap grow it further");
-            Rect wrapped = HudLayout.Info(Screen.width, Screen.height, s, true, hud.InfoExtra);
+            Assert.IsFalse(picker.gameObject.activeSelf, "picker remains hidden after Sorter removal");
+            Rect wrapped = HudLayout.Info(Screen.width, Screen.height, s, false, hud.InfoExtra);
             Assert.AreEqual(wrapped.height, info.sizeDelta.y, 0.5f,
-                "the card is the band plus the rows it wrapped");
+                "the card fits its rows");
             Assert.AreEqual(-(Screen.width - wrapped.xMax), info.anchoredPosition.x, 0.5f,
                 "and grows upward, still on the right edge");
 
@@ -1074,7 +1064,7 @@ namespace Facet.PlayTests
             // A machine under the cursor, through the cursor's own door.
             var cell = new Int2(21, 10);
             SimWorld world = driver.World;
-            Assert.IsTrue(world.TryPlace(BuildKind.Sorter, cell, Dir.East), "the fixture's map takes a sorter");
+            Assert.IsTrue(world.TryPlace(BuildKind.Rotator, cell, Dir.East), "the fixture's map takes a rotator");
 
             // A test cannot put the mouse on a cell, so this takes UpdateTooltip's two steps by reflection: fill
             // from the cell, then place beside the pointer.
@@ -1092,7 +1082,7 @@ namespace Facet.PlayTests
                 AssertRow(tooltip, "row" + i, 10f, 23f + 14f * i, 200f, 13f, s);
 
             // The words are the run's: two lines for a sorter just built, with nothing under it.
-            MachineDef def = driver.Content.Machine(BuildKind.Sorter);
+            MachineDef def = driver.Content.Machine(BuildKind.Rotator);
             Assert.AreEqual(def.Name, LabelText(tooltip, "title"), "the title names what is under the pointer");
             Assert.IsTrue(tooltip.Find("row0").gameObject.activeSelf, "the first line says how it joins the line");
             Assert.IsTrue(tooltip.Find("row1").gameObject.activeSelf, "and the second what it is doing");
