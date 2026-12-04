@@ -29,6 +29,11 @@ namespace Facet.Game
         private readonly List<EnemySnapshot> _enemies = new List<EnemySnapshot>();
 
         private Vector2[] _body;
+
+        // White-4 look: a flat triangle pointing at the core (Tank: bigger, with a dark cut-out).
+        private Vector2[] _tri;
+        private readonly Vector2[] _triScratch = new Vector2[3];
+        private readonly Vector2[] _cutScratch = new Vector2[3];
         private readonly FeedbackEvents _feedback = new FeedbackEvents();
         private float _seconds;
         private float GunDamage => World.Content.IsTurret(BuildKind.Turret)
@@ -56,6 +61,7 @@ namespace Facet.Game
             ReserveFeedbackGeometry(98304);
             _feedback.Reset(World.Events);
             _body = ProcMesh.RegularPolygon(6, Colors.Enemies.BodyRadius, 90f);
+            _tri = ProcMesh.RegularPolygon(3, Colors.Enemies.BodyRadius * 1.15f, 0f);
             // One style per kind, not one for the field: the Tank's override must not leak onto the Runner.
             var kinds = (EnemyKind[])Enum.GetValues(typeof(EnemyKind));
             _styles = new VisualStyle[kinds.Length];
@@ -292,8 +298,33 @@ namespace Facet.Game
                 return;
             }
 
-            AppendShadow(_body, at);
-            AppendPolygon(_body, at, Color.Lerp(Colors.EnemyColor(enemy.Kind), flash, flash.a), outline, outlineWidth);
+            // Flat triangle, nose toward the core. No outline unless it is hurting something; the shadow is the
+            // palette's shallow down-right copy, which is the whole of its depth.
+            Vec2 c = World.Core.Center;
+            float angle = Mathf.Atan2(c.Y - at.y, c.X - at.x);
+            float cos = Mathf.Cos(angle), sin = Mathf.Sin(angle);
+            bool tank = enemy.Kind == EnemyKind.Tank;
+            float scale = tank ? 1.35f : 1f;
+            for (int i = 0; i < 3; i++)
+            {
+                Vector2 v = _tri[i] * scale;
+                _triScratch[i] = new Vector2(v.x * cos - v.y * sin, v.x * sin + v.y * cos);
+            }
+
+            Color body = Color.Lerp(Colors.EnemyColor(enemy.Kind), flash, flash.a);
+            AppendShadow(_triScratch, at);
+            bool hurting = enemy.Attacking;
+            AppendPolygon(_triScratch, at, body, hurting ? outline : body, hurting ? outlineWidth : 0f);
+
+            if (tank)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    Vector2 v = _tri[i] * (scale * 0.42f);
+                    _cutScratch[i] = new Vector2(v.x * cos - v.y * sin, v.x * sin + v.y * cos);
+                }
+                AppendPolygon(_cutScratch, at, Colors.Outline, Colors.Outline, 0f);
+            }
         }
 
         /// <summary>The wave entry points, each a hollow frame at one alpha this frame: steady and faint
@@ -350,14 +381,32 @@ namespace Facet.Game
                 float maxY = cell.Y + 1f - look.SpawnFrameInset;
                 float thickness = look.SpawnFrameThickness;
 
-                AppendRect(minX, minY, maxX, minY + thickness, frame);              // bottom
-                AppendRect(minX, maxY - thickness, maxX, maxY, frame);              // top
-                AppendRect(minX, minY + thickness, minX + thickness, maxY - thickness, frame); // left
-                AppendRect(maxX - thickness, minY + thickness, maxX, maxY - thickness, frame); // right
+                // White-4: the gate is a solid red block with a white chevron pointing in - full strength for
+                // the coming wave's gate, the frame's pulse otherwise.
+                Color block = Colors.SpawnMarker;
+                block.a = _nextWaveSpawns[i] ? 1f : Mathf.Max(0.55f, frameAlpha);
+                var door = new Vector2(cell.X + 0.5f, cell.Y + 0.5f);
+                Vec2 core = World.Core.Center;
+                Vector2 toCore = new Vector2(core.X, core.Y) - door;
+                Dir inward = Mathf.Abs(toCore.x) >= Mathf.Abs(toCore.y)
+                    ? (toCore.x >= 0f ? Dir.East : Dir.West)
+                    : (toCore.y >= 0f ? Dir.North : Dir.South);
+                Vec2 in2 = inward.ToVec();
+                var into = new Vector2(in2.X, in2.Y);
+                var across = new Vector2(-into.y, into.x);
 
-                if (_nextWaveSpawns[i])
-                    AppendRect(cell.X + look.SpawnInnerMarkerInset, cell.Y + look.SpawnInnerMarkerInset,
-                        cell.X + 1f - look.SpawnInnerMarkerInset, cell.Y + 1f - look.SpawnInnerMarkerInset, preview);
+                // Three tiles wide and one deep, in the doorway itself, flush with the map's edge line.
+                Vector2 centre = door;
+                Vector2 half = new Vector2(Mathf.Abs(into.x) * 0.5f + Mathf.Abs(across.x) * 1.5f,
+                    Mathf.Abs(into.y) * 0.5f + Mathf.Abs(across.y) * 1.5f);
+                AppendShadowRect(centre.x - half.x, centre.y - half.y, centre.x + half.x, centre.y + half.y);
+                AppendRect(centre.x - half.x, centre.y - half.y, centre.x + half.x, centre.y + half.y, block);
+
+                Palette.MachineLook m = Colors.Machines;
+                var white = new Color(1f, 1f, 1f, block.a);
+                for (int k = -1; k <= 1; k++)
+                    AppendChevron(centre + across * k, inward, m.ChevronBack * 1.3f, m.ChevronHalfWidth * 1.6f,
+                        m.ChevronLength * 1.6f, white);
             }
         }
     }

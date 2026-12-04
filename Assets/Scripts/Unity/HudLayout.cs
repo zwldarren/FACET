@@ -20,7 +20,7 @@ namespace Facet.Game
         /// stockpile coin). Map badges are in tiles instead - see <see cref="Palette.DemandFigureRadius"/>.</summary>
         public const float DemandFigure = 16f;
 
-        public const float StatusHeight = 153f;
+        public const float StatusHeight = 138f;
 
         /// <summary>The top-right cluster: the start-wave button, three square buttons, and MENU.</summary>
         public const float ControlsHeight = 34f;
@@ -61,10 +61,10 @@ namespace Facet.Game
 
         /// <summary>One key of the build bar: wide enough to carry a picture of the building (about forty design
         /// units) rather than only its name.</summary>
-        public const float BarTileWidth = 100f;
+        public const float BarTileWidth = 80f;
         public const float BarTileHeight = 80f;
         public const float BarPad = 8f;
-        public const float BarGap = 3f;
+        public const float BarGap = 8f;
 
         /// <summary>Keys the shipped table puts on the bar - <see cref="BuildKind.Belt"/> to
         /// <see cref="BuildKind.Sink"/> less retired kinds (<see cref="BuildCatalog.Retired"/>:

@@ -33,6 +33,12 @@ namespace Facet.Game
         /// outline.</summary>
         private Vector2[] _rule;
 
+        // White-4 look: an octagon over the block, four antenna arms and a round hub (tile units, core-local).
+        private Vector2[] _octagon;
+        private Vector2[] _hub;
+        private Vector2[] _hubCore;
+        private Vector2[][] _arms;
+
         private VisualStyle _core;
 
         private Int2 _seenCell = new Int2(int.MinValue, int.MinValue);
@@ -86,6 +92,35 @@ namespace Facet.Game
                 new Vector2(max - ruleInset, max - ruleInset),
                 new Vector2(min + ruleInset, max - ruleInset),
             }, Mathf.Max(0f, emblemRadius - ruleInset * 0.5f));
+
+            Vector2 mid = new Vector2(size * 0.5f, size * 0.5f);
+            _octagon = Offset(ProcMesh.RegularPolygon(8, 1.45f, 22.5f), mid);
+            _hub = Offset(ProcMesh.RegularPolygon(16, 0.5f), mid);
+            _hubCore = Offset(ProcMesh.RegularPolygon(16, 0.22f), mid);
+            const float near = 1.45f, far = 1.9f, half = 0.12f;
+            _arms = new[]
+            {
+                Arm(mid, 1f, 0f, near, far, half), Arm(mid, -1f, 0f, near, far, half),
+                Arm(mid, 0f, 1f, near, far, half), Arm(mid, 0f, -1f, near, far, half),
+            };
+        }
+
+        private static Vector2[] Offset(Vector2[] points, Vector2 by)
+        {
+            for (int i = 0; i < points.Length; i++) points[i] += by;
+            return points;
+        }
+
+        /// <summary>One antenna arm: a rectangle along (dx, dy) from <paramref name="near"/> to <paramref name="far"/>
+        /// tiles out of <paramref name="mid"/>, counter-clockwise.</summary>
+        private static Vector2[] Arm(Vector2 mid, float dx, float dy, float near, float far, float half)
+        {
+            Vector2 a = new Vector2(dx, dy), n = new Vector2(-dy, dx);
+            return new[]
+            {
+                mid + a * near - n * half, mid + a * far - n * half,
+                mid + a * far + n * half, mid + a * near + n * half,
+            };
         }
 
         protected override void Observe(in ViewFrame frame)
@@ -150,15 +185,14 @@ namespace Facet.Game
             AppendShadow(_block, origin);
             AppendPolygon(_block, origin, FlashTint(fill), outline, outlineWidth);
 
-            // No outline of its own: it sits inside the block, where a second outline would read as a seam. The rule
-            // inside it is a band of the block's own colour lifted off the ink, drawn the way an outline is drawn -
-            // grown outward from a polygon, at a constant width in pixels - so it holds its weight at every zoom.
-            AppendPolygon(_emblem, origin, emblem, emblem, 0f);
-
-            float width = Mathf.Clamp(Colors.CoreBlock.EmblemRulePixels, 0f, 8f) * WorldPerPixel;
-            if (width > 0f)
-                AppendPolygonOutline(_rule, origin,
-                    Color.Lerp(emblem, healthy, Mathf.Clamp(Colors.CoreBlock.EmblemRuleLight, 0f, 1f)), width);
+            // White-4: octagon over the block, four antenna arms (red tips left/right, grey top/bottom) and a hub
+            // whose red centre tints toward the damage colour with the block, so the health readout survives.
+            Color plate = Color.Lerp(fill, Colors.Outline, 0.12f);
+            AppendPolygon(_octagon, origin, plate, outline, outlineWidth * 0.6f);
+            for (int i = 0; i < _arms.Length; i++)
+                AppendPolygon(_arms[i], origin, i < 2 ? Colors.SpawnMarker : Colors.MachineIdle, outline, outlineWidth * 0.6f);
+            AppendPolygon(_hub, origin, Colors.Outline, Colors.Outline, 0f);
+            AppendPolygon(_hubCore, origin, Color.Lerp(Colors.CoreDamage, Colors.SpawnMarker, core.HealthFraction), Colors.Outline, 0f);
 
             AppendIntakeCue(core.Cell, origin);
             AppendCoreImpact(origin);

@@ -141,7 +141,7 @@ namespace Facet.Game
         public void Build(RectTransform parent)
         {
             _root = Node(parent, "demo");
-            _ground = HudUi.AdoptRound(ImageNode(_root, "ground"), _palette.Platform, 8f);
+            _ground = HudUi.AdoptRound(ImageNode(_root, "ground"), _palette.Platform, 1f);   // White-4: a square patch of map
             Stretch(_ground.Image.rectTransform);
 
             // Containers keep z-order deterministic: belts under machine under items.

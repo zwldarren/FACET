@@ -285,13 +285,88 @@ namespace Facet.Game
         {
             // Opaque, not the panel's 96.5 %: at 3.5 % of a bright map the cards and the Core showed through the
             // title exactly where the eye was trying to read the wordmark.
-            Color ink = _palette.HudPanel;
+            // White-4: the map's light floor, not the black void.
+            Color ink = _palette.Platform;
             ink.a = 1f;
 
             HudBox backdrop = HudUi.AdoptBox(InstantiatePanel(BackdropPrefab, "backdrop"), ink);
             // The one panel that does take clicks: a click that misses every button lands here rather than on the
             // map behind it.
             backdrop.Image.raycastTarget = true;
+
+            DressPaper(backdrop.Rect);
+        }
+
+        // ------------------------------------------------------------------ white-4 paper
+
+        /// <summary>White-4: the backdrop is the map's own sheet - a faint grid over the light floor, an L at each
+        /// corner and a small cross every so often along the edges, the way the sketch frames its map.</summary>
+        private void DressPaper(RectTransform paper)
+        {
+            RectTransform grid = Node(paper, "grid");
+            Stretch(grid);
+            var image = grid.gameObject.AddComponent<Image>();
+            image.sprite = GridSprite(Mathf.RoundToInt(36f * _scale));
+            image.type = Image.Type.Tiled;
+            image.raycastTarget = false;
+            image.color = Color.white;
+
+        }
+
+        /// <summary>A plain rectangle anchored at <paramref name="anchor"/>, from <paramref name="from"/> spanning
+        /// <paramref name="size"/> (either sign) in pixels.</summary>
+        private static void Mark(RectTransform parent, Vector2 anchor, Vector2 from, Vector2 size, Color ink)
+        {
+            RectTransform rt = Node(parent, "mark");
+            rt.anchorMin = rt.anchorMax = anchor;
+            rt.pivot = Vector2.zero;
+            Vector2 a = from, b = from + size;
+            rt.anchoredPosition = Vector2.Min(a, b);
+            rt.sizeDelta = new Vector2(Mathf.Abs(size.x), Mathf.Abs(size.y));
+            var image = rt.gameObject.AddComponent<Image>();
+            image.sprite = HudUi.Pixel;
+            image.color = ink;
+            image.raycastTarget = false;
+        }
+
+        private static Sprite _gridSprite;
+        private static int _gridCell;
+
+        /// <summary>One cell of the faint grid, tiled: a line along its bottom and left edges.</summary>
+        private Sprite GridSprite(int cell)
+        {
+            cell = Mathf.Max(8, cell);
+            if (_gridSprite != null && _gridCell == cell) return _gridSprite;
+            var texture = new Texture2D(cell, cell, TextureFormat.RGBA32, false)
+            {
+                name = "FACET/ShellGrid", hideFlags = HideFlags.DontSave,
+                filterMode = UnityEngine.FilterMode.Point, wrapMode = TextureWrapMode.Repeat,
+            };
+            var line = new Color32((byte)(_palette.Outline.r * 255f), (byte)(_palette.Outline.g * 255f),
+                (byte)(_palette.Outline.b * 255f), 18);
+            var pixels = new Color32[cell * cell];
+            for (int y = 0; y < cell; y++)
+                for (int x = 0; x < cell; x++)
+                    pixels[y * cell + x] = x == 0 || y == 0 ? line : new Color32(0, 0, 0, 0);
+            texture.SetPixels32(pixels);
+            texture.Apply(false);
+            _gridSprite = Sprite.Create(texture, new Rect(0, 0, cell, cell), Vector2.zero, 100f);
+            _gridCell = cell;
+            return _gridSprite;
+        }
+
+        private static RectTransform Node(Transform parent, string name)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            return (RectTransform)go.transform;
+        }
+
+        private static void Stretch(RectTransform rt)
+        {
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = rt.offsetMax = Vector2.zero;
         }
 
         // ------------------------------------------------------------------ the title screen
@@ -312,17 +387,20 @@ namespace Facet.Game
             HudUi.ScaleDesignUnits(root, _scale);
 
             BuildTitleMotif(root);
+            // White-4: the paper's grid and marks are the title's ground now; the watermark figure would fight them.
+            HudUi.Child(root, "motif.square").gameObject.SetActive(false);
+            HudUi.Child(root, "motif.diamond").gameObject.SetActive(false);
 
             HudText name = AdoptLabel(root, "name", WordmarkSize, FontStyle.Bold, TextAnchor.MiddleCenter);
             // The one place the HUD's tracking rule widens: a wordmark is drawn, not set, and 64-point type
             // at the labels' 9 % reads as a line of text that happens to be big.
-            name.Text.characterSpacing = 16f;
-            name.Set("FACET", _palette.HudText);
+            name.Text.characterSpacing = 6f;
+            name.Set("FACET", _palette.HudPanel);
 
             HudText subtitle = AdoptLabel(root, "subtitle", HudType.Body, FontStyle.Normal,
                 TextAnchor.UpperCenter, wrap: true);
             subtitle.Set("an enemy's weakness is a shape, and what your factory builds is what your guns fire",
-                _palette.MachineIdle);
+                HudInk.Blend(_palette.HudPanel, _palette.Platform, 0.35f));
 
             BindMenuButton(root, "play", PlayLabel(), PressPlay, primary: true);
             BindMenuButton(root, "maps", "the maps  ·  M", ShowLevelScreen);
@@ -344,7 +422,68 @@ namespace Facet.Game
 
             HudText footer = AdoptLabel(root, "footer", HudType.Micro, FontStyle.Normal, TextAnchor.LowerCenter);
             footer.Set("a factory-defence prototype  ·  github.com/zwldarren/FACET",
-                HudInk.Blend(_palette.HudText, _palette.HudPanel, 0.45f));
+                HudInk.Blend(_palette.HudPanel, _palette.Platform, 0.5f));
+        }
+
+        /// <summary>White-4: a short red bar under the wordmark, and the doors on one black card with the blue strip
+        /// and the hard shadow, like every card in the game.</summary>
+        private void DressTitle(RectTransform root)
+        {
+            RectTransform name = HudUi.Child(root, "name");
+            RectTransform bar = Node(root, "accent");
+            bar.anchorMin = bar.anchorMax = name.anchorMin;
+            bar.anchorMin = bar.anchorMax = new Vector2(0.5f, name.anchorMin.y);
+            bar.pivot = new Vector2(0.5f, 1f);
+            float nameBottom = name.anchoredPosition.y - name.pivot.y * name.sizeDelta.y;
+            bar.anchoredPosition = new Vector2(0f, nameBottom + 4f * _scale);
+            bar.sizeDelta = new Vector2(56f * _scale, 5f * _scale);
+            var barImage = bar.gameObject.AddComponent<Image>();
+            barImage.sprite = HudUi.Pixel;
+            barImage.color = _palette.SpawnMarker;
+            barImage.raycastTarget = false;
+
+            // The card spans the doors that are showing, with a margin; it is drawn behind them.
+            float top = float.MinValue, bottom = float.MaxValue, width = 0f;
+            Vector2 anchor = Vector2.zero;
+            foreach (string door in new[] { "play", "maps", "howto", "quit" })
+            {
+                RectTransform d = HudUi.Child(root, door);
+                if (!d.gameObject.activeSelf) continue;
+                anchor = d.anchorMin;
+                top = Mathf.Max(top, d.anchoredPosition.y + (1f - d.pivot.y) * d.sizeDelta.y);
+                bottom = Mathf.Min(bottom, d.anchoredPosition.y - d.pivot.y * d.sizeDelta.y);
+                width = Mathf.Max(width, d.sizeDelta.x);
+            }
+            if (width <= 0f) return;
+
+            float pad = 18f * _scale;
+            RectTransform card = Node(root, "doors");
+            card.SetSiblingIndex(HudUi.Child(root, "play").GetSiblingIndex());
+            card.anchorMin = card.anchorMax = anchor;
+            card.pivot = new Vector2(0.5f, 0.5f);
+            card.anchoredPosition = new Vector2(0f, (top + bottom) * 0.5f + 2.5f * _scale);
+            card.sizeDelta = new Vector2(width + 2f * pad, top - bottom + 2f * pad + 5f * _scale);
+
+            RectTransform shadow = Node(card, "doors.shadow");
+            Stretch(shadow);
+            shadow.offsetMin = shadow.offsetMax = new Vector2(3f, -3f);
+            HudUi.AdoptRound(AddImage(shadow), CardShadow, CardRadius);
+            RectTransform back = Node(card, "doors.back");
+            Stretch(back);
+            HudUi.AdoptRound(AddImage(back), _palette.HudPanel, CardRadius);
+            RectTransform strip = Node(card, "doors.strip");
+            strip.anchorMin = new Vector2(0f, 1f);
+            strip.anchorMax = new Vector2(1f, 1f);
+            strip.pivot = new Vector2(0.5f, 1f);
+            strip.offsetMin = new Vector2(0f, -5f);
+            strip.offsetMax = new Vector2(-CardRadius, 0f);
+            HudUi.AdoptBox(AddImage(strip), _palette.HudAccent);
+        }
+
+        private static RectTransform AddImage(RectTransform rt)
+        {
+            rt.gameObject.AddComponent<Image>();
+            return rt;
         }
 
         /// <summary>
@@ -360,7 +499,7 @@ namespace Facet.Game
         {
             float side = Mathf.Min(Screen.width, Screen.height) * 0.62f;
             float y = (TitleMotifCentre - 0.5f) * Screen.height;
-            Color ink = new Color(_palette.HudText.r, _palette.HudText.g, _palette.HudText.b, 0.05f);
+            Color ink = new Color(_palette.Outline.r, _palette.Outline.g, _palette.Outline.b, 0.08f);
 
             RectTransform square = HudUi.Child(root, "motif.square");
             HudUi.Place(square, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
@@ -394,7 +533,7 @@ namespace Facet.Game
             bool primary = false)
         {
             HudButton button = HudUi.AdoptButton(HudUi.Child(parent, name), label, FontSize(HudType.Label),
-                primary ? _palette.HudPanel : _palette.HudText, pressed);
+                _palette.HudText, pressed);
             _buttons.Add(button);
             if (primary) _primary.Add(button);
             return button;
@@ -522,7 +661,7 @@ namespace Facet.Game
             bool primary = false, Color? labelColour = null)
         {
             HudButton button = HudUi.AdoptButton(HudUi.Child(card, name), label, FontSize(HudType.Label),
-                labelColour ?? (primary ? _palette.HudPanel : _palette.HudText), pressed);
+                labelColour ?? _palette.HudText, pressed);
             _buttons.Add(button);
             if (primary) _primary.Add(button);
             return button;
@@ -560,15 +699,18 @@ namespace Facet.Game
             float cardHeight = (rowsBottom + foot) * _scale;
 
             HudUi.TopCentre(card, (Screen.height - cardHeight) * 0.5f, cardWidth, cardHeight);
-            AdoptCard(card, "card", CardRadius);
+            // White-4: no card - the rows stand on the paper like the title's doors, the header in dark ink.
+            HudUi.AdoptRound(HudUi.Child(card, "card.shadow"), Color.clear, CardRadius);
+            HudUi.AdoptRound(HudUi.Child(card, "card.back"), Color.clear, CardRadius);
+            HudUi.AdoptBorder(HudUi.Child(card, "card.frame"), Color.clear, CardRadius, 1f);
 
             HudText title = AdoptLabel(card, "title", HudType.Body, FontStyle.Bold, TextAnchor.UpperLeft,
                 tracked: true);
-            title.Set("MAPS", _palette.HudText);
+            title.Set("MAPS", _palette.HudPanel);
 
             HudText count = AdoptLabel(card, "count", HudType.Micro, FontStyle.Normal, TextAnchor.UpperRight);
             count.Set(_campaign.ClearedCount + " of " + _campaign.MapCount + " cleared",
-                HudInk.Blend(_palette.HudText, _palette.HudPanel, 0.45f));
+                HudInk.Blend(_palette.HudPanel, _palette.Platform, 0.4f));
 
             // The one way out, top-right where the help card's close button sits. Over a run it goes back to the
             // pause menu it was opened from; from the title's level list it goes back to the title. A run's screen
@@ -579,8 +721,12 @@ namespace Facet.Game
             count.Rect.sizeDelta = new Vector2(-(CardInset + (InRun ? 180f : 100f)) * _scale,
                 count.Rect.sizeDelta.y);
 
-            BindCardButton(card, "back", InRun ? "back to the menu  ·  Esc" : "title  ·  Esc",
+            HudButton backButton = BindCardButton(card, "back", InRun ? "back to the menu  ·  Esc" : "title  ·  Esc",
                 InRun ? (Action)(() => SetMode(Mode.Pause)) : () => SetMode(Mode.Title));
+            // The words shrink to their button rather than run past it.
+            backButton.Label.Text.enableAutoSizing = true;
+            backButton.Label.Text.fontSizeMin = FontSize(8f);
+            backButton.Label.Text.fontSizeMax = backButton.Label.Text.fontSize;
 
             float rowTop = header;
             for (int i = 0; i < _catalog.Count; i++)
@@ -752,9 +898,11 @@ namespace Facet.Game
             HudUi.TopCentre(card, (Screen.height - height) * 0.5f, width, height);
             HudUi.ScaleDesignUnits(card, _scale);
 
-            HudUi.AdoptShadow(HudUi.Child(card, "shadow"), 12f, _palette.HudShadow);
+            HudBox helpShadow = HudUi.AdoptRound(HudUi.Child(card, "shadow"), CardShadow, 12f);
+            helpShadow.Rect.anchoredPosition = new Vector2(3f, -3f);
+            helpShadow.Rect.sizeDelta = Vector2.zero;
             HudUi.AdoptRound(HudUi.Child(card, "back"), _palette.HudPanel, 12f);
-            HudUi.AdoptBorder(HudUi.Child(card, "frame"), PanelBorder(), 12f, 1f);
+            HudUi.AdoptBorder(HudUi.Child(card, "frame"), Color.clear, 12f, 1f);
 
             AdoptLabel(card, "header", HudLayout.HelpLineSize, FontStyle.Bold, TextAnchor.MiddleLeft,
                 tracked: true).Set("CONTROLS", _palette.HudText);
@@ -857,15 +1005,18 @@ namespace Facet.Game
         {
             bool hovered = button.Hovered;
 
+            // White-4: dark keys with a hard shadow; the one primary door red, like START WAVE.
+            if (_shadowed.Add(button)) AddHardShadow(button.Root);
+
             if (_primary.Contains(button))
             {
-                button.Fill.Set(hovered ? HudInk.Blend(_palette.HudAccent, _palette.HudText, 0.16f) : _palette.HudAccent);
-                button.Border.Set(hovered ? _palette.HudText : HudInk.Blend(_palette.HudAccent, _palette.HudPanel, 0.35f));
+                button.Fill.Set(hovered ? HudInk.Blend(_palette.SpawnMarker, _palette.HudText, 0.16f) : _palette.SpawnMarker);
+                button.Border.Set(Color.clear);
                 return;
             }
 
-            button.Fill.Set(hovered ? HudInk.Blend(ButtonFill, _palette.HudText, 0.14f) : ButtonFill);
-            button.Border.Set(hovered ? _palette.HudAccent : PanelBorder());
+            button.Fill.Set(hovered ? HudInk.Blend(KeyFill, _palette.HudText, 0.14f) : KeyFill);
+            button.Border.Set(hovered ? _palette.HudAccent : Color.clear);
         }
 
         /// <summary>The header's back button and the rows' PLAYING mark both read it; the boot's shell has no run
@@ -913,9 +1064,39 @@ namespace Facet.Game
         /// (<c>card.back</c>). Every card in the shell is the same object at the same radius.</summary>
         private void AdoptCard(RectTransform root, string name, float radius)
         {
-            HudUi.AdoptShadow(HudUi.Child(root, name + ".shadow"), radius, _palette.HudShadow);
+            // White-4: a hard grey shadow, a black card, no edge, and the blue strip along the top.
+            HudBox shadow = HudUi.AdoptRound(HudUi.Child(root, name + ".shadow"), CardShadow, radius);
+            shadow.Rect.anchoredPosition = new Vector2(3f, -3f);
+            shadow.Rect.sizeDelta = Vector2.zero;
             HudUi.AdoptRound(HudUi.Child(root, name + ".back"), _palette.HudPanel, radius);
-            HudUi.AdoptBorder(HudUi.Child(root, name + ".frame"), PanelBorder(), radius, 1f);
+            HudUi.AdoptBorder(HudUi.Child(root, name + ".frame"), Color.clear, radius, 1f);
+
+            var go = new GameObject(name + ".strip", typeof(RectTransform), typeof(Image));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(root, false);
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.offsetMin = new Vector2(0f, -5f);
+            rt.offsetMax = new Vector2(-radius, 0f);
+            HudUi.AdoptBox(rt, _palette.HudAccent);
+        }
+
+        private static readonly Color CardShadow = new Color(0.62f, 0.64f, 0.68f, 1f);
+        private static readonly Color KeyFill = new Color(0.239f, 0.259f, 0.298f, 1f);
+        private readonly HashSet<HudButton> _shadowed = new HashSet<HudButton>();
+
+        private void AddHardShadow(RectTransform node)
+        {
+            var go = new GameObject(node.name + ".hardShadow", typeof(RectTransform), typeof(Image));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(node, false);
+            rt.SetAsFirstSibling();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(3f, -3f);
+            rt.offsetMax = new Vector2(3f, -3f);
+            HudUi.AdoptRound(rt, CardShadow, HudUi.ButtonRadius);
         }
 
         private Color PanelBorder() => HudInk.Edge(_palette);

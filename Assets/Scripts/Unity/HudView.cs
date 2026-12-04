@@ -528,7 +528,7 @@ namespace Facet.Game
         private const float HudRadius = 10f;
 
         /// <summary>A key's cell corner: the bar is the surface, and a key's fill only shows its state.</summary>
-        private const float BarCellRadius = 3f;
+        private const float BarCellRadius = 8f;
 
         /// <summary>The banner's card in design units: a transient overlay, off the screen's persistent budget.</summary>
         private const float BannerWidth = 560f;
@@ -579,7 +579,7 @@ namespace Facet.Game
 
             AdoptCard(root, "status");
 
-            panel.Title = BindLabel(root, "title", HudType.Body, FontStyle.Bold, TextAnchor.MiddleLeft,
+            panel.Title = BindLabel(root, "title", HudType.Micro, FontStyle.Bold, TextAnchor.MiddleLeft,
                 tracked: true);
             AutoFit(panel.Title, HudType.Micro);
 
@@ -628,7 +628,125 @@ namespace Facet.Game
             AutoFit(panel.Threat, 8f);
             panel.Threat.Show(false);
 
+            LayoutStatusSketch(root, panel);
             return panel;
+        }
+
+        // ------------------------------------------------------------------ white-4 status card
+
+        private HudText _bigWave;
+        private HudText _bigClock;
+
+        /// <summary>White-4: the status card in the sketch's arrangement, in the prefab's own nodes plus two big
+        /// numbers built here - small caption row (map, and what the big number on the right means), big wave
+        /// number and big countdown, CORE over a segmented bar, then the NOW / THEN weakness rows and the footer.
+        /// The prefab file is untouched; every move is made after it is bound, in design units times the scale.
+        /// The wave clock bar and the news sentence are retired here: the big numbers say both.</summary>
+        private void LayoutStatusSketch(RectTransform root, StatusPanel panel)
+        {
+            float k = _scale;
+            const float inner = HudLayout.StatusWidth - CardInset * 2f;
+
+            // Captions over the two big numbers.
+            HudUi.TopLeft(panel.Title.Rect, CardInset * k, 12f * k, 160f * k, 12f * k);
+            HudUi.TopRight(panel.WaveTag.Rect, CardInset * k, 12f * k, 160f * k, 12f * k);
+
+            _bigWave = BigNumber(root, "bigWave", TextAnchor.MiddleLeft);
+            HudUi.TopLeft(_bigWave.Rect, CardInset * k, 24f * k, 200f * k, 32f * k);
+            _bigClock = BigNumber(root, "bigClock", TextAnchor.MiddleRight);
+            HudUi.TopRight(_bigClock.Rect, CardInset * k, 24f * k, 160f * k, 32f * k);
+
+            // CORE, then ten separate blocks on the same row.
+            HudUi.TopLeft(panel.CoreCap.Rect, CardInset * k, 64f * k, 44f * k, 12f * k);
+            const float barLeft = 52f, gap = 3f;
+            float block = (inner - (barLeft - CardInset) - gap * (CoreBlocks - 1)) / CoreBlocks;
+            for (int i = 0; i < CoreBlocks; i++)
+            {
+                float x = barLeft + i * (block + gap);
+                _coreBlocks[i] = HudUi.AdoptBox(NewNode(root, "core" + i), _palette.HudAccent);
+                HudUi.TopLeft(_coreBlocks[i].Rect, x * k, 66f * k, block * k, 8f * k);
+            }
+
+            // Retired: scaled to nothing rather than hidden, so code that shows them still can.
+            foreach (RectTransform gone in new[]
+                     {
+                         HudUi.Child(root, "clock.back"), panel.News.Rect, panel.HealthTrack.Rect,
+                         panel.HealthValue.Rect, panel.Rule.Rect, HudUi.Child(root, "footerRule"),
+                         panel.Seed.Rect, panel.Speed.Rect, panel.Production.Rect, panel.Threat.Rect,
+                     })
+                gone.localScale = Vector3.zero;
+
+            HudUi.TopLeft(panel.NextLabel.Rect, CardInset * k, (ChipsTop + 3f) * k, 40f * k, 14f * k);
+            HudUi.TopLeft(panel.AfterLabel.Rect, CardInset * k, (ChipsAfterTop + 3f) * k, 40f * k, 14f * k);
+        }
+
+        private const int CoreBlocks = 10;
+        private readonly HudBox[] _coreBlocks = new HudBox[CoreBlocks];
+        private readonly HudBorder[] _coreEdges = new HudBorder[CoreBlocks];
+
+        private static RectTransform NewNode(RectTransform root, string name)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(root, false);
+            return rt;
+        }
+
+        /// <summary>Filled blocks for what the Core has left, empty outlined ones for what it has lost.</summary>
+        private void DrawCoreBlocks()
+        {
+            float fraction = Mathf.Clamp01(_world.Core.HealthFraction);
+            int filled = Mathf.CeilToInt(fraction * CoreBlocks - 0.001f);
+            Color fill = fraction > 0.4f ? _palette.HudAccent : _palette.SpawnMarker;
+            for (int i = 0; i < CoreBlocks; i++)
+            {
+                if (_coreBlocks[i] == null) return;
+                _coreBlocks[i].Set(i < filled ? fill : HudInk.Raised(_palette));
+            }
+        }
+
+        private HudText BigNumber(RectTransform root, string name, TextAnchor anchor)
+        {
+            var node = new GameObject(name, typeof(RectTransform), typeof(TMPro.TextMeshProUGUI))
+                .GetComponent<RectTransform>();
+            node.SetParent(root, false);
+            return HudUi.AdoptText(node, FontSize(30f), FontStyle.Bold, anchor, false, false, true);
+        }
+
+        /// <summary>The two big numbers and the caption over the right one, every frame.</summary>
+        private void DrawStatusSketch()
+        {
+            WaveDirector waves = _world.Waves;
+            int total = Mathf.Max(0, waves.TotalWaves);
+            int shown = waves.Phase == WavePhase.Running ? waves.CurrentWave
+                : waves.Phase == WavePhase.Over ? total : waves.NextWave;
+            string of = total > 0 ? "<size=55%><color=#" + ColorUtility.ToHtmlStringRGB(HudInk.Muted(_palette))
+                + ">/" + total.ToString("00") + "</color></size>" : string.Empty;
+            _bigWave.Set(shown.ToString("00") + of, _palette.HudText);
+
+            string caption, big;
+            Color colour;
+            if (_world.Status == GameStatus.Won) { caption = "RESULT"; big = "CLEAR"; colour = _palette.HudAccent; }
+            else if (_world.Status == GameStatus.Lost) { caption = "RESULT"; big = "LOST"; colour = _palette.SpawnMarker; }
+            else if (waves.Phase == WavePhase.Running)
+            {
+                WaveDefinition current = waves.Definition(waves.CurrentWave);
+                int left = _world.Enemies.AliveCount + waves.PendingInWave;
+                caption = "ENEMIES LEFT";
+                big = left + (current != null ? "<size=55%>/" + current.Total + "</size>" : string.Empty);
+                colour = _palette.HudText;
+            }
+            else if (waves.Phase == WavePhase.Over) { caption = "WAVES"; big = "DONE"; colour = _palette.HudAccent; }
+            else if (waves.Phase == WavePhase.Intermission && !waves.HoldCountdown)
+            {
+                caption = "NEXT IN";
+                big = Mathf.CeilToInt(waves.IntermissionRemaining) + "s";
+                colour = _palette.SpawnMarker;
+            }
+            else { caption = "START WITH"; big = "N"; colour = _palette.HudAccent; }
+
+            _status.WaveTag.Set(caption, HudInk.Faint(_palette));
+            _bigClock.Set(big, colour);
         }
 
         // panels from assets
@@ -690,10 +808,68 @@ namespace Facet.Game
         /// <c>status.back</c>, <c>status.frame</c>).</summary>
         private HudBox AdoptCard(RectTransform root, string name, float radius = HudRadius)
         {
-            HudUi.AdoptShadow(HudUi.Child(root, name + ".shadow"), radius, _palette.HudShadow);
+            // White-4: a hard shadow - the card's own shape in solid grey, offset down-right, no blur.
+            HudBox shadow = HudUi.AdoptRound(HudUi.Child(root, name + ".shadow"), CardShadow, radius);
+            shadow.Rect.anchoredPosition = new Vector2(3f, -3f);
+            shadow.Rect.sizeDelta = Vector2.zero;
             HudBox back = HudUi.AdoptRound(HudUi.Child(root, name + ".back"), _palette.HudPanel, radius);
             HudUi.AdoptBorder(HudUi.Child(root, name + ".frame"), HudInk.Edge(_palette), radius);
+            AdoptStrip(root, name, radius);
             return back;
+        }
+
+        /// <summary>White-4: a thin coloured strip along a card's top edge - blue for information, red for the
+        /// tutorial's coaching card. The build bar and the stockpile pill are bars of their own and go without.</summary>
+        /// <summary>White-4: cut a bar into <paramref name="count"/> blocks with thin notches in the card's colour,
+        /// drawn over the fill so the metre reads as segments, the way the sketch's CORE bar does.</summary>
+        private void AdoptSegments(RectTransform track, int count)
+        {
+            for (int i = 1; i < count; i++)
+            {
+                var go = new GameObject("segment" + i, typeof(RectTransform), typeof(Image));
+                var rt = (RectTransform)go.transform;
+                rt.SetParent(track, false);
+                float x = i / (float)count;
+                rt.anchorMin = new Vector2(x, 0f);
+                rt.anchorMax = new Vector2(x, 1f);
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.sizeDelta = new Vector2(3f, 2f);
+                rt.anchoredPosition = Vector2.zero;
+                HudUi.AdoptBox(rt, _palette.HudPanel);
+            }
+        }
+
+        /// <summary>White-4: a hard shadow under a button or key - its own shape in solid grey, offset down-right,
+        /// as the first child so it sits under the node's surface and hides with it.</summary>
+        private void AddHardShadow(RectTransform node, float radius, float offset = 4f)
+        {
+            RectTransform rt = NewNode(node, node.name + ".hardShadow");
+            rt.SetAsFirstSibling();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(offset, -offset);
+            rt.offsetMax = new Vector2(offset, -offset);
+            HudUi.AdoptRound(rt, CardShadow, radius);
+        }
+
+        /// <summary>The sketch's key colour: a dark grey a step up from the black cards.</summary>
+        private static readonly Color KeyFill = new Color(0.239f, 0.259f, 0.298f, 1f);
+
+        private static readonly Color CardShadow = new Color(0.62f, 0.64f, 0.68f, 1f);
+
+        private void AdoptStrip(RectTransform root, string name, float radius)
+        {
+            if (name == "bar") return;
+
+            var go = new GameObject(name + ".strip", typeof(RectTransform), typeof(Image));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(root, false);
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.offsetMin = new Vector2(0f, -5f);
+            rt.offsetMax = new Vector2(-radius, 0f);
+            HudUi.AdoptBox(rt, name == "tasks" ? _palette.SpawnMarker : _palette.HudAccent);
         }
 
         /// <summary>One row of chips, hidden until a wave is briefed into them; the prefab carries the six slots and
@@ -776,7 +952,7 @@ namespace Facet.Game
                 HudLayout.Controls(Screen.width, _scale), PlaceCorner.TopRight);
             var panel = new ControlsPanel { Root = root };
 
-            panel.Wave = BindButton(root, "wave", HudType.Label, _palette.HudPanel, "START WAVE", PressWave);
+            panel.Wave = BindButton(root, "wave", HudType.Label, _palette.HudText, "START WAVE", PressWave);
             AutoFit(panel.Wave.Label, HudType.Micro);
             panel.Wave.Root.gameObject.SetActive(false);
 
@@ -793,6 +969,12 @@ namespace Facet.Game
                 () => SetHelpOpen(!_helpOpen));
 
             panel.Menu = BindButton(root, "menu", HudType.Micro, _palette.HudText, "MENU", PressMenu);
+            // Inter is wider than the old face: the word shrinks to its button rather than touching the edges.
+            panel.Menu.Label.Text.characterSpacing = 2f;
+            AutoFit(panel.Menu.Label, 8f);
+
+            foreach (HudButton b in new[] { panel.Wave, panel.Pause, panel.Gear, panel.Help, panel.Menu })
+                AddHardShadow(b.Root, HudUi.ButtonRadius);
 
             return panel;
         }
@@ -839,11 +1021,11 @@ namespace Facet.Game
         {
             Quad[] minerals = _money;
             RectTransform root = BindPanel(StockpilePrefab, "stockpile",
-                HudLayout.Stockpile(Screen.width, _scale, minerals.Length), PlaceCorner.TopLeft);
+                HudLayout.Stockpile(Screen.width, _scale, 2), PlaceCorner.TopLeft);
             var panel = new StockpilePanel { Root = root };
 
             // Lifted off the status card beside it, so the stockpile and the status read as two objects.
-            AdoptCard(root, "stockpile").Set(HudInk.Raised(_palette));
+            AdoptCard(root, "stockpile");
             panel.Number = BindLabel(root, "number", HudType.Display, FontStyle.Bold,
                 TextAnchor.MiddleLeft, tracked: true);
 
@@ -863,7 +1045,8 @@ namespace Facet.Game
             for (int i = 0; i < panel.Icons.Count; i++)
             {
                 Paint(panel.Icons[i], _icons.Mark(Shape.Full(minerals[i])));
-                panel.Icons[i].gameObject.SetActive(panel.Icons[i].texture != null);
+                // White-4: one mark in front of the number, as in the sketch.
+                panel.Icons[i].gameObject.SetActive(i == 0 && panel.Icons[i].texture != null);
             }
 
             PlaceMoneyMarks(panel);
@@ -872,8 +1055,8 @@ namespace Facet.Game
             // does not print its count through the second mark. Placed here because the prefab was authored
             // for the one-mark readout every map used to have.
             HudUi.TopLeft(panel.Number.Rect,
-                (HudLayout.MoneyInsetLeft + HudLayout.MoneySpan(minerals.Length) + HudLayout.MoneyToNumber) * _scale,
-                2f * _scale, 84f * _scale, 40f * _scale);
+                (HudLayout.MoneyInsetLeft + HudLayout.MoneySpan(1) + HudLayout.MoneyToNumber + 2f) * _scale,
+                2f * _scale, 104f * _scale, 40f * _scale);
 
             return panel;
         }
@@ -901,7 +1084,9 @@ namespace Facet.Game
             RectTransform root = BindPanel(BarPrefab, "bar", rect, PlaceCorner.BottomLeft);
             var panel = new BarPanel { Root = root };
 
-            AdoptCard(root, "bar");
+            AdoptCard(root, "bar").Set(Color.clear);
+            HudUi.Child(root, "bar.shadow").GetComponent<Image>().color = Color.clear;
+            HudUi.Child(root, "bar.frame").GetComponent<Image>().color = Color.clear;
 
             // Where a key starts inside the card is the asset's answer; how many keys follow is the run's.
             RectTransform row = HudUi.Child(root, "tiles");
@@ -927,6 +1112,11 @@ namespace Facet.Game
                 panel.Tiles.Add(BindTile(row, kinds[i], i,
                     new Rect(i * spacing, 0f, panel.TileWidth, height), tileWidth));
 
+            // White-4: the sketch's keys are smaller - the whole bar at four-fifths, still centred.
+            const float compact = 0.8f;
+            root.localScale = new Vector3(compact, compact, 1f);
+            root.anchoredPosition += new Vector2(rect.width * (1f - compact) * 0.5f, 0f);
+
             return panel;
         }
 
@@ -949,13 +1139,16 @@ namespace Facet.Game
             // stays active either way: this is the image that takes the click.
             tile.Button.Fill = HudUi.AdoptRound(HudUi.Child(root, "back"), Color.clear, BarCellRadius);
             tile.Button.Fill.Image.raycastTarget = true;
+            AddHardShadow(root, BarCellRadius);
             tile.Button.Pressed = () => SelectKind(kind);
 
-            float narrow = Mathf.Max(0f, (HudLayout.BarTileWidth - tileWidth) * _scale);
+            // The key prefab is authored 100 wide; a narrower key trims its name to fit.
+            float narrow = Mathf.Max(0f, (100f - tileWidth) * _scale);
             var cut = new Vector2(narrow, 0f);
 
             tile.Name = BindLabel(root, "name", HudType.Label, FontStyle.Bold, TextAnchor.MiddleCenter);
-            tile.Name.Set(_world.Content.Machine(kind).Name, _palette.HudText);
+            tile.Name.Set(_world.Content.Machine(kind).Name.ToUpperInvariant(), _palette.HudText);
+            tile.Name.Text.characterSpacing = HudType.Tracking;
             AutoFit(tile.Name, 9f);
             tile.Name.Rect.sizeDelta -= cut;
 
@@ -966,12 +1159,20 @@ namespace Facet.Game
 
             // The picture of the building: what the key is for, with the name as its word.
             tile.Icon = HudUi.AdoptIcon(HudUi.Child(root, "icon"));
+            // White-4: the prefab places the figure and the name for a 100-wide key; the keys are narrower now,
+            // so both are centred on the key that is actually there, the figure a little larger.
+            const float figure = 46f;
+            HudUi.TopLeft(tile.Icon.rectTransform, (tileWidth - figure) * 0.5f * _scale, 18f * _scale,
+                figure * _scale, figure * _scale);
+            HudUi.TopLeft(tile.Name.Rect, 4f * _scale, 64f * _scale, (tileWidth - 8f) * _scale, 14f * _scale);
             PaintBuildIcon(tile);
 
             // The price is the key's second fact, so it is set at body size rather than micro.
             tile.Cost = BindLabel(root, "cost", HudType.Body, FontStyle.Bold, TextAnchor.MiddleRight);
             tile.Cost.Set(_world.Content.Machine(kind).Cost.ToString(), _palette.HudText);
             AutoFit(tile.Cost, 10f);
+            // White-4: keys are narrower than the prefab, so the price is pinned to the key's right edge.
+            HudUi.TopRight(tile.Cost.Rect, 6f * _scale, 1f * _scale, 36f * _scale, 18f * _scale);
 
             // Painted here too, not only by the per-frame money pass - see the _moneyDrawn reset in BuildPanels.
             tile.CostIcon = HudUi.AdoptIcon(HudUi.Child(root, "costIcon"));
@@ -1059,6 +1260,12 @@ namespace Facet.Game
                 () => _rotate?.Invoke(+1));
             panel.Inspect = BindButton(panel.BuildRoot, "inspect", HudType.Micro, _palette.HudText, "READ",
                 PressInspect);
+            // White-4: header a little lower off the strip; its side note and the facing line white and larger.
+            foreach (HudText t in new[] { panel.BuildTitle, panel.BuildRight })
+                t.Rect.anchoredPosition += new Vector2(0f, -6f * _scale);
+            panel.BuildRight.Text.fontSize = FontSize(HudType.Label);
+            panel.Facing.Text.fontSize = FontSize(HudType.Label);
+            panel.Facing.Text.fontSizeMax = FontSize(HudType.Label);
 
             // ----- the inspect card: the same header grammar, then one row per fact
             panel.InspectRoot = HudUi.Child(root, "inspect");
@@ -1071,6 +1278,9 @@ namespace Facet.Game
                 TextAnchor.MiddleRight);
 
             // REMOVE: the right click, as a button - a touchpad has no easy right click, and Delete does the same.
+            foreach (HudText t in new[] { panel.InspectTitle, panel.InspectRight })
+                t.Rect.anchoredPosition += new Vector2(0f, -6f * _scale);
+            panel.InspectRight.Text.fontSize = FontSize(HudType.Label);
             panel.InspectRightSize = panel.InspectRight.Rect.sizeDelta;
             panel.Remove = BuildRemoveButton(panel.InspectRoot);
 
@@ -1160,6 +1370,7 @@ namespace Facet.Game
             panel.Back = AdoptCard(root, "banner", BannerRadius);
             panel.Label = BindLabel(root, "label", HudType.Display, FontStyle.Bold,
                 TextAnchor.MiddleCenter, wrap: true, tracked: true);
+            panel.Label.Text.richText = true;
 
             // Nothing to say until the world says it: an overlay that starts hidden cannot flash an empty card
             // in the frame between a rebuild and the update that decides it.
@@ -1371,15 +1582,19 @@ namespace Facet.Game
 
                 case TutorialFocus.CoreHealth:
                     if (!Shown(_status.Root)) break;
+                    // White-4: the CORE row is the caption and its ten blocks.
                     union.Add(_status.CoreCap.Rect);
-                    union.Add(_status.HealthValue.Rect);
-                    union.Add(_status.HealthTrack.Rect);
+                    if (_coreBlocks[0] != null) union.Add(_coreBlocks[0].Rect);
+                    if (_coreBlocks[CoreBlocks - 1] != null) union.Add(_coreBlocks[CoreBlocks - 1].Rect);
                     break;
 
                 case TutorialFocus.WaveClock:
                     if (!Shown(_status.Root)) break;
+                    // White-4: the wave is the caption row and the two big numbers under it.
+                    union.Add(_status.Title.Rect);
                     union.Add(_status.WaveTag.Rect);
-                    union.Add(_status.News.Rect);
+                    if (_bigWave != null) union.Add(_bigWave.Rect);
+                    if (_bigClock != null) union.Add(_bigClock.Rect);
                     break;
 
                 case TutorialFocus.WaveChips:
@@ -1676,6 +1891,9 @@ namespace Facet.Game
         public void NoticeRestartArmed() => Notice("PRESS R AGAIN TO RESTART THIS RUN", 3f);
 
         private HudText _countdown;
+
+        /// <summary>White-4 moves the countdown into the status card's header; flip to bring the floating one back.</summary>
+        private static readonly bool FloatingCountdown = false;
         private SimWorld _builtWorld;
         private int _builtSeenTick = -1;
 
@@ -1697,7 +1915,7 @@ namespace Facet.Game
 
             WaveDirector waves = _world.Waves;
             bool statusShown = (_world.Tutorial.Revealed & TutorialHud.Status) != 0;
-            bool show = statusShown && _world.Status == GameStatus.Playing &&
+            bool show = FloatingCountdown && statusShown && _world.Status == GameStatus.Playing &&
                         waves.Phase == WavePhase.Intermission &&
                         waves.NextWave > 0 && !waves.HoldCountdown;
             if (_countdown.Rect.gameObject.activeSelf != show) _countdown.Rect.gameObject.SetActive(show);
@@ -1809,7 +2027,7 @@ namespace Facet.Game
                     if (mark == null) continue;
 
                     // A card built for more veins than this map mines leaves its spare marks dark.
-                    if (i >= minerals.Length)
+                    if (i >= minerals.Length || i > 0)
                     {
                         mark.gameObject.SetActive(false);
                         continue;
@@ -1863,7 +2081,7 @@ namespace Facet.Game
             if (shapes != _stockpileCount)
             {
                 _stockpileCount = shapes;
-                _stockpile.Number.Set(shapes.ToString(), numberColour);
+                _stockpile.Number.Set(shapes.ToString("0000"), numberColour);
             }
             else _stockpile.Number.SetColour(numberColour);
 
@@ -1915,11 +2133,11 @@ namespace Facet.Game
             ThreatRadar.Summary outOfView = ReadOutOfView();
             bool coreHit = ThreatRadar.CoreIsBeingHit(_world, _palette.Radar.DangerTicks);
 
-            _status.Title.Set(MapLine(), _palette.HudText);
-            _status.WaveTag.Set(WaveTag(),
-                CanStartWaveNow ? _palette.HudAccent : HudInk.Muted(_palette));
+            _status.Title.Set("WAVE", HudInk.Faint(_palette));
+            DrawStatusSketch();
 
             DrawHealthBar();
+            DrawCoreBlocks();
             DrawWaveClock();
 
             _status.News.Set(WaveNews(), _palette.HudText);
@@ -2229,7 +2447,7 @@ namespace Facet.Game
             float fraction = _world.Core.HealthFraction;
 
             // Full Core reads as paper, the brightest ink in the rail: only damage turns it warning-coloured.
-            _status.Health.Set(fraction, fraction > 0.4f ? HudInk.Paper(_palette) : _palette.HudWarn);
+            _status.Health.Set(fraction, fraction > 0.4f ? _palette.HudAccent : _palette.HudWarn);
 
             // The metre's track carries the hit for the window the Core was last chewed, the same window the
             // screen's danger frame fades over.
@@ -2312,8 +2530,12 @@ namespace Facet.Game
             switch (waves.Phase)
             {
                 case WavePhase.Held:
-                case WavePhase.Intermission:
                     return "WAVE " + waves.NextWave + total + " NEXT";
+                case WavePhase.Intermission:
+                    // White-4: the countdown lives here, in the status card, rather than floating at the top.
+                    return waves.HoldCountdown
+                        ? "WAVE " + waves.NextWave + total + " NEXT"
+                        : "WAVE " + waves.NextWave + total + "  IN " + Mathf.CeilToInt(waves.IntermissionRemaining) + "s";
                 case WavePhase.Running:
                     return "WAVE " + waves.CurrentWave + total;
                 case WavePhase.Over:
@@ -2535,7 +2757,7 @@ namespace Facet.Game
         private void WordTile(BuildTile tile)
         {
             string name = _world.Content.Machine(tile.Kind).Name;
-            tile.Name.Set(tile.Locked ? "Unlock " + name : name, _palette.HudText);
+            tile.Name.Set((tile.Locked ? "Unlock " + name : name).ToUpperInvariant(), _palette.HudText);
             tile.Cost.Set(TileCost(tile.Kind, tile.Locked).ToString(), HudInk.Muted(_palette));
             tile.Hotkey.Set(tile.Locked ? "+" : BuildInput.HotkeyLabel(tile.BarIndex), HudInk.Faint(_palette));
             tile.CostPlaced = false;
@@ -2564,36 +2786,25 @@ namespace Facet.Game
         {
             bool lit = tile.Selected || tile.Hovered;
 
-            // A key's fill exists to say "this one" - there is no card inside the bar.
-            Color fill = Color.clear;
-            if (tile.Selected) fill = HudInk.Blend(_palette.HudPanel, _palette.HudAccent, 0.34f);
-            else if (tile.Hovered) fill = HudInk.Raised(_palette);
-            else if (!tile.Affordable) fill = HudInk.Blend(_palette.HudPanel, _palette.CursorNoFunds, 0.12f);
+            // White-4: every key is a dark block; the selected one turns light blue, as in the sketch.
+            Color fill = KeyFill;
+            if (tile.Selected) fill = _palette.HudAccent;
+            else if (tile.Hovered) fill = HudInk.Blend(KeyFill, _palette.HudText, 0.12f);
             tile.Button.Fill.Set(fill);
 
-            // One hairline, and only when there is something to say: the focus edge, the pointer's or the warning.
-            bool edged = tile.Selected || tile.Hovered || !tile.Affordable;
+            // An edge only when the stockpile cannot cover the key: the warning amber.
+            bool edged = !tile.Affordable && !tile.Selected;
             tile.Border.Show(edged);
-            if (edged)
-                tile.Border.Set(tile.Selected
-                    ? _palette.HudAccent
-                    : tile.Hovered
-                        ? HudInk.Blend(_palette.HudPanel, _palette.HudText, 0.50f)
-                        : HudInk.Blend(_palette.HudPanel, _palette.CursorNoFunds, 0.55f));
+            if (edged) tile.Border.Set(_palette.CursorNoFunds);
 
-            // The keycap only appears with a lit key: the hint is worth reading then.
-            tile.Keycap.Show(lit);
-            tile.Keycap.Set(tile.Selected
-                ? HudInk.Blend(_palette.HudPanel, _palette.HudAccent, 0.70f)
-                : HudInk.Seam(_palette));
+            // The number badge: a black square with a white digit, on every key.
+            tile.Keycap.Show(true);
+            tile.Keycap.Set(_palette.HudPanel);
+            tile.Hotkey.SetColour(_palette.HudText);
 
-            tile.Hotkey.SetColour(tile.Selected ? _palette.HudPanel : lit ? _palette.HudText : HudInk.Quiet(_palette));
-
-            // Amber when the answer is no - the colour the cursor ghost and the resource band use for it.
-            tile.Cost.SetColour(tile.Affordable ? _palette.HudText : _palette.CursorNoFunds);
-
-            tile.Name.SetColour(tile.Affordable ? (lit ? _palette.HudText : HudInk.Quiet(_palette))
-                : HudInk.Muted(_palette));
+            Color ink = tile.Selected ? _palette.HudPanel : _palette.HudText;
+            tile.Cost.SetColour(tile.Affordable ? ink : _palette.CursorNoFunds);
+            tile.Name.SetColour(tile.Affordable ? ink : HudInk.Muted(_palette));
 
             // A locked key is a price tag, not a building yet: its picture is quieter until the research lands.
             if (tile.Icon != null)
@@ -2730,7 +2941,7 @@ namespace Facet.Game
                 if (facing != _infoFacing)
                 {
                     _infoFacing = facing;
-                    _info.Facing.Set(GhostFacing(kind), HudInk.Muted(_palette));
+                    _info.Facing.Set(GhostFacing(kind), _palette.HudText);
                 }
 
                 // The READ button follows the selection every frame rather than the card's words: hovering the
@@ -2769,11 +2980,11 @@ namespace Facet.Game
 
             // The title says whether the building is placeable (live) or still locked (muted), not which role
             // family it belongs to.
-            _info.BuildTitle.Set(def.Name, locked ? HudInk.Muted(_palette) : _palette.HudText);
+            _info.BuildTitle.Set(def.Name.ToUpperInvariant(), locked ? HudInk.Muted(_palette) : _palette.HudText);
             _info.BuildRight.Set(
                 def.Cost + " " + Money(def.Cost) + "   ·   " +
                 (locked ? "LOCKED" : RoleOf(kind)),
-                HudInk.Muted(_palette));
+                _palette.HudText);
 
             // A locked kind is described like any other, with the one thing the player needs said first.
             bool researchable = locked && _world.Researchable(kind);
@@ -2782,7 +2993,7 @@ namespace Facet.Game
                 int price = _world.Research.CostOf(kind);
                 _info.BuildRight.Set("research " + price + " " +
                     Money(price) + "   ·   LOCKED",
-                    HudInk.Muted(_palette));
+                    _palette.HudText);
             }
 
             _info.Blurb.Set(researchable
@@ -2805,7 +3016,7 @@ namespace Facet.Game
 
             // The card's height is fixed, so a building with no stats leaves a gap rather than moving the
             // buttons under the pointer. All five places are the asset's.
-            _info.Facing.Set(GhostFacing(kind), HudInk.Muted(_palette));
+            _info.Facing.Set(GhostFacing(kind), _palette.HudText);
         }
 
         /// <summary>Play the build card's demo over the room the blurb and the stats share in the asset.</summary>
@@ -3289,8 +3500,8 @@ namespace Facet.Game
                 ? _palette.HudText
                 : HudInk.Blend(accent, _palette.HudText, 0.35f);
 
-            _info.InspectTitle.Set(name, title);
-            _info.InspectRight.Set(right, HudInk.Muted(_palette));
+            _info.InspectTitle.Set((name ?? string.Empty).ToUpperInvariant(), title);
+            _info.InspectRight.Set(right, _palette.HudText);
             _rowDrop = 0f;
         }
 
@@ -3675,8 +3886,16 @@ namespace Facet.Game
             _banner.Root.gameObject.SetActive(show);
             if (show)
             {
-                _banner.Back.Set(HudInk.Voice(_palette, colour));
-                _banner.Label.Set(text, _palette.HudText);
+                // White-4: a black card; the headline big (white, or the result's own colour), the rest small and grey.
+                _banner.Back.Set(_palette.HudPanel);
+                int cut = text.IndexOf('\n');
+                string head = cut < 0 ? text : text.Substring(0, cut);
+                string rest = cut < 0 ? string.Empty : text.Substring(cut + 1);
+                Color headColour = colour == _palette.HudAccent ? _palette.HudText : colour;
+                string muted = ColorUtility.ToHtmlStringRGB(HudInk.Muted(_palette));
+                _banner.Label.Set("<color=#" + ColorUtility.ToHtmlStringRGB(headColour) + ">" + head + "</color>" +
+                    (rest.Length > 0 ? "\n<size=45%><color=#" + muted + ">" + rest + "</color></size>" : string.Empty),
+                    _palette.HudText);
             }
         }
 
@@ -3692,15 +3911,15 @@ namespace Facet.Game
         /// <see cref="PointerOverHud"/> claimed it for the UI.</summary>
         private void UpdateButtons()
         {
-            Dress(_controls.Pause, ButtonFill);
-            Dress(_controls.Gear, ButtonFill);
-            Dress(_controls.Menu, ButtonFill);
-            Dress(_controls.Help, ButtonFill);
+            Dress(_controls.Pause, _palette.HudPanel);
+            Dress(_controls.Gear, _palette.HudPanel);
+            Dress(_controls.Menu, _palette.HudPanel);
+            Dress(_controls.Help, _palette.HudPanel);
             Dress(_help.Restart, ButtonFill);
             DressGhost(_help.Close);
-            DressGhost(_info.TurnLeft);
-            DressGhost(_info.TurnRight);
-            if (_info.Inspect.Root.gameObject.activeSelf) DressGhost(_info.Inspect);
+            DressKey(_info.TurnLeft);
+            DressKey(_info.TurnRight);
+            if (_info.Inspect.Root.gameObject.activeSelf) DressKey(_info.Inspect);
 
             // The picker's quarters keep a clear fill so the item underneath is the content; their border is
             // what says the cell is clickable, which is why every quadrant wears one, empty or not.
@@ -3718,7 +3937,7 @@ namespace Facet.Game
                 float pulse = _world.Paused
                     ? 1f
                     : 0.86f + 0.14f * (0.5f + 0.5f * Mathf.Sin(phase * (2f * Mathf.PI)));
-                Color fill = WithAlpha(_palette.HudAccent, pulse);
+                Color fill = WithAlpha(_palette.SpawnMarker, pulse);
                 _controls.Wave.Fill.Set(_controls.Wave.Hovered ? HudInk.Blend(fill, _palette.HudText, 0.16f) : fill);
                 _controls.Wave.Border.Set(Color.clear);
             }
@@ -3733,6 +3952,13 @@ namespace Facet.Game
         }
 
         /// <summary>A control without a surface: one step off the card, no edge until the pointer arrives.</summary>
+        /// <summary>White-4: a small action as a dark key, like the build bar's.</summary>
+        private void DressKey(HudButton button)
+        {
+            button.Fill.Set(button.Hovered ? HudInk.Blend(KeyFill, _palette.HudText, 0.14f) : KeyFill);
+            button.Border.Set(Color.clear);
+        }
+
         private void DressGhost(HudButton button)
         {
             // Its own small step, not Raised: a ghost's muted words would drop to 3.5:1 on a lifted fill.
@@ -4084,8 +4310,8 @@ namespace Facet.Game
 
         /// <summary>Where the two briefing rows sit, in design units from the card's top; the labels and the chips
         /// share the row.</summary>
-        private const float ChipsTop = 82f;
-        private const float ChipsAfterTop = 103f;
+        private const float ChipsTop = 86f;
+        private const float ChipsAfterTop = 110f;
 
         /// <summary>A chip is the demand figure plus two units of air above and below: the figure sets the row's
         /// height, not the count beside it.</summary>

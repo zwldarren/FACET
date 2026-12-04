@@ -44,6 +44,7 @@ namespace Facet.Game
         /// <summary>The shipped silhouettes, cached; a procedural override supplies its own points.</summary>
         private Vector2[] _operatorBody;
         private Vector2[] _turretBody;
+        private Vector2[] _turretHead;
         private Vector2[] _splitterHub;
 
         /// <summary>The wall's inset block, cached like the other silhouettes.</summary>
@@ -126,6 +127,7 @@ namespace Facet.Game
             // second gun is the first one's octagon in a darker body colour.
             _operatorBody = ProcMesh.Rounded(ProcMesh.RegularPolygon(6, look.OperatorRadius, 30f), corner);
             _turretBody = ProcMesh.Rounded(ProcMesh.RegularPolygon(8, look.TurretRadius), corner);
+            _turretHead = ProcMesh.RegularPolygon(Mathf.Max(8, Colors.CircleSides), look.TurretRadius * 0.6f);
             _splitterHub = ProcMesh.Rounded(
                 ProcMesh.RegularPolygon(4, look.SplitterHubHalfSize * 1.4143f, 45f), corner);
 
@@ -355,7 +357,8 @@ namespace Facet.Game
             // even before belts are connected.
             Dir back = flow.Opposite();
             bool hasInput = inHere.Has(back) || inThere.Has(back);
-            Color inColor = hasInput ? Colors.MachineIdle : Colors.HudAccent;
+            // White-4: glyphs are the accent blue now, so a missing input says so in red.
+            Color inColor = hasInput ? Colors.MachineIdle : Colors.SpawnMarker;
             AppendChevron(centre - forward * 0.34f, flow,
                 look.ChevronBack * 0.85f, look.ChevronHalfWidth * 1.05f, look.ChevronLength * 1.05f, inColor);
 
@@ -521,7 +524,7 @@ namespace Facet.Game
             AppendLane(centre, laneCentre, outlineWidth * 0.95f, Colors.Outline);
             AppendLane(centre, laneCentre, outlineWidth * 0.48f, Colors.MachineIdle);
             AppendBody(ProcMesh.RegularPolygon(4, 0.16f, 0f), midBetween, Colors.MachineIdle, Colors.Outline,
-                outlineWidth * 0.6f);
+                outlineWidth * 0.6f, slab: false);
 
             // 2 back IN chevrons (HudAccent) and 2 front OUT chevrons (MachineIdle).
             AppendChevron(centre - forward * 0.34f, flow,
@@ -577,10 +580,33 @@ namespace Facet.Game
         /// <summary>One machine body: the shadow it drops, then its fill and outline. Every body in this
         /// view comes through here, so no machine can end up the only one standing on nothing.</summary>
         private void AppendBody(IReadOnlyList<Vector2> points, Vector2 centre, Color fill, Color outline,
-            float width)
+            float width, bool slab = true)
         {
-            AppendShadow(points, centre);
-            AppendPolygon(points, centre, fill, outline, width);
+            if (!slab)
+            {
+                AppendShadow(points, centre);
+                AppendPolygon(points, centre, fill, outline, width);
+                return;
+            }
+
+            // White-4: every building stands on a light-grey slab a little larger than its dark face, the slab
+            // carrying the outline and the shadow; the face sits on it with no outline of its own.
+            Vector2[] grown = Grown(points, SlabGrowth);
+            AppendShadow(grown, centre);
+            AppendPolygon(grown, centre, Slab, outline, width);
+            AppendPolygon(points, centre, fill, fill, 0f);
+        }
+
+        private const float SlabGrowth = 1.18f;
+        private static readonly Color Slab = new Color(0.914f, 0.922f, 0.937f, 1f);
+        private Vector2[] _grown = new Vector2[0];
+
+        /// <summary>The same polygon scaled about its own origin; reuses one scratch array.</summary>
+        private Vector2[] Grown(IReadOnlyList<Vector2> points, float factor)
+        {
+            if (_grown.Length != points.Count) _grown = new Vector2[points.Count];
+            for (int i = 0; i < points.Count; i++) _grown[i] = points[i] * factor;
+            return _grown;
         }
 
         /// <summary>The rotation scratch, grown to fit whatever body it is handed - an override's
@@ -670,10 +696,12 @@ namespace Facet.Game
             else
             {
                 AppendBody(BodyOf(style, _turretBody), centre, body, OutlineOf(style),
-                    BodyOutlineWidth(style, outlineWidth));
+                    BodyOutlineWidth(style, outlineWidth), slab: false);
             }
 
-            AppendBarrel(machine, centre, outlineWidth, body);
+            // White-4: a round white head on the grey base; the barrel dark, with a red muzzle.
+            AppendPolygon(_turretHead, centre, Color.white, Colors.Outline, outlineWidth * 0.6f);
+            AppendBarrel(machine, centre, outlineWidth, Colors.Outline);
 
             // The chamber's round: what the line has loaded the gun with, drawn until the shot leaves. A gun
             // with nothing loaded draws no badge at all, which is the same news as the HUD's "starved" line
@@ -719,6 +747,14 @@ namespace Facet.Game
             _barrel[3] = nearLeft;
 
             AppendPolygon(_barrel, Vector2.zero, body, Colors.Outline, outlineWidth);
+
+            // The muzzle: a red square at the tip.
+            float m = halfWidth * 1.3f;
+            var muzzle = new[]
+            {
+                tip + (-dir - right) * m, tip + (dir - right) * m, tip + (dir + right) * m, tip + (-dir + right) * m,
+            };
+            AppendPolygon(muzzle, Vector2.zero, Colors.SpawnMarker, Colors.SpawnMarker, 0f);
         }
 
         /// <summary>A plain inset block in the machine-body colour, reddening as it is chewed; the

@@ -52,7 +52,7 @@ namespace Facet.Game
         private const float HeadHalfWidth = 0.4f;
 
         /// <summary>The wave's red: the same family as the danger the HUD and the locator wear.</summary>
-        private static readonly Color RouteRed = new Color(1f, 0.22f, 0.18f, 1f);
+        private static readonly Color RouteRed = new Color(0.91f, 0.125f, 0.18f, 1f);
 
         private readonly List<Int2> _route = new List<Int2>();
         private readonly List<Vector2> _corners = new List<Vector2>();
@@ -86,6 +86,19 @@ namespace Facet.Game
 
             float pixel = frame.WorldPerPixel;
             if (pixel <= 0f) return;
+
+            // White-4: the road - drawn whenever there is a wave to come or one walking, not only in the window.
+            WaveDefinition roadWave = world.Waves.Phase == WavePhase.Running
+                ? world.Waves.Definition(world.Waves.CurrentWave)
+                : world.Waves.NextWaveDefinition;
+            if (roadWave != null)
+            {
+                _spawns.Clear();
+                for (int g = 0; g < roadWave.Groups.Length; g++)
+                    if (!_spawns.Contains(roadWave.Groups[g].SpawnPoint)) _spawns.Add(roadWave.Groups[g].SpawnPoint);
+                for (int s = 0; s < _spawns.Count; s++)
+                    if (world.TraceEnemyRoute(_spawns[s], _route) >= 2) DrawRoad(world.TileGrid);
+            }
 
             if (!TryWindow(world, out WaveDefinition wave, out float alpha) || wave == null || alpha <= 0.01f)
                 return;
@@ -174,6 +187,34 @@ namespace Facet.Game
                 if (task.Focus[i] == TutorialFocus.Gate) return true;
 
             return false;
+        }
+
+        /// <summary>White-4: the enemies' road as a band a tile wide, red at the gate and clear at the Core.</summary>
+        private void DrawRoad(TileGrid grid)
+        {
+            // One square per cell the walk crosses: the squares tile without overlapping, so a corner is no darker
+            // than a straight - the colour steps from the gate's red to nothing at the Core.
+            int count = _route.Count;
+            for (int i = 0; i < count; i++)
+            {
+                Int2 c = _route[i];
+                float strength = count > 1 ? 1f - i / (float)(count - 1) : 1f;
+                AppendRect(c.X, c.Y, c.X + 1f, c.Y + 1f, WithAlpha(RouteRed, RoadAlpha * strength));
+            }
+        }
+
+        private const float RoadAlpha = 0.42f;
+
+        private void Corners(TileGrid grid)
+        {
+            _corners.Clear();
+            for (int i = 0; i < _route.Count; i++)
+            {
+                bool turn = i == 0 || i == _route.Count - 1 ||
+                    (_route[i].X - _route[i - 1].X) != (_route[i + 1].X - _route[i].X) ||
+                    (_route[i].Y - _route[i - 1].Y) != (_route[i + 1].Y - _route[i].Y);
+                if (turn) _corners.Add(Centre(grid, _route[i]));
+            }
         }
 
         private void DrawRoute(TileGrid grid, float alpha, float pixel)

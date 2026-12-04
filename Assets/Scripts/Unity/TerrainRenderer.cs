@@ -63,11 +63,11 @@ namespace Facet.Game
                 int x = 0;
                 while (x < _grid.Width)
                 {
-                    TerrainKind kind = ObstacleAt(new Int2(x, y));
+                    TerrainKind kind = FillAt(new Int2(x, y));
                     if (kind == TerrainKind.Ground) { x++; continue; }   // ground and ore have their own views
 
                     int start = x;
-                    while (x < _grid.Width && ObstacleAt(new Int2(x, y)) == kind) x++;
+                    while (x < _grid.Width && FillAt(new Int2(x, y)) == kind) x++;
                     AppendRect(start, y, x, y + 1, ColorOf(kind));
                 }
             }
@@ -110,14 +110,11 @@ namespace Facet.Game
                     var cell = new Int2(x, y);
                     TerrainKind kind = ObstacleAt(cell);
                     if (kind == TerrainKind.Ground) continue;
-                    DrawSide(kind, ObstacleAt(cell + Dir.North.Offset()),
-                        new Vector2(x, y + 1f), new Vector2(x + 1f, y + 1f), rim);
-                    DrawSide(kind, ObstacleAt(cell + Dir.South.Offset()),
-                        new Vector2(x, y), new Vector2(x + 1f, y), rim);
-                    DrawSide(kind, ObstacleAt(cell + Dir.East.Offset()),
-                        new Vector2(x + 1f, y), new Vector2(x + 1f, y + 1f), rim);
-                    DrawSide(kind, ObstacleAt(cell + Dir.West.Offset()),
-                        new Vector2(x, y), new Vector2(x, y + 1f), rim);
+                    bool outer = IsOuterWall(cell);
+                    Side(kind, outer, cell, Dir.North, new Vector2(x, y + 1f), new Vector2(x + 1f, y + 1f), rim);
+                    Side(kind, outer, cell, Dir.South, new Vector2(x, y), new Vector2(x + 1f, y), rim);
+                    Side(kind, outer, cell, Dir.East, new Vector2(x + 1f, y), new Vector2(x + 1f, y + 1f), rim);
+                    Side(kind, outer, cell, Dir.West, new Vector2(x, y), new Vector2(x, y + 1f), rim);
                 }
             }
         }
@@ -130,14 +127,52 @@ namespace Facet.Game
             Vector2 from, Vector2 to, float rim)
         {
             if (!DrawEdge(kind, neighbour)) return;
+            // White-4: the outer wall is only the line where it meets the floor; its outside face is not drawn.
+            if (_outerSide) return;
 
             // Rock keeps one continuous silhouette. Water yields the shared edge to rock.
             bool water = kind == TerrainKind.Water;
             Color edge = water
                 ? Color.Lerp(ColorOf(kind), Colors.Outline, 0.16f)
-                : Colors.Outline;
-            AppendLane(from, to, water ? rim * 0.35f : rim, edge);
+                : _outerTile ? OuterLine : Colors.Outline;
+            AppendLane(from, to, water ? rim * 0.35f : rim * 0.45f, edge);   // White-4: thin edges
         }
+
+        private bool _outerSide;
+        private bool _outerTile;
+
+        /// <summary>White-4: the sketch draws the map's edge as a light-grey rule.</summary>
+        private static readonly Color OuterLine = new Color(0.769f, 0.784f, 0.816f, 1f);
+
+        /// <summary>One side of an obstacle tile. An outer-wall tile keeps only the sides that face the playable
+        /// floor (ground or ore) or another wall: the side facing the outside is left undrawn.</summary>
+        private void Side(TerrainKind kind, bool outer, Int2 cell, Dir side, Vector2 from, Vector2 to, float rim)
+        {
+            Int2 next = cell + side.Offset();
+            _outerSide = outer && (!_grid.InBounds(next) || _terrain.KindAt(next) == TerrainKind.Void);
+            _outerTile = outer;
+            DrawSide(kind, ObstacleAt(next), from, to, rim);
+            _outerSide = false;
+            _outerTile = false;
+        }
+
+        /// <summary>White-4: a rock tile on the map's outside - touching the void or the map's edge on any of its
+        /// eight sides - is drawn as a line rather than a grey band.</summary>
+        private bool IsOuterWall(Int2 cell)
+        {
+            if (_terrain.KindAt(cell) != TerrainKind.Rock) return false;
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    var n = new Int2(cell.X + dx, cell.Y + dy);
+                    if (!_grid.InBounds(n) || _terrain.KindAt(n) == TerrainKind.Void) return true;
+                }
+            return false;
+        }
+
+        /// <summary>What a tile is filled with: its obstacle, except an outer wall, which is not filled.</summary>
+        private TerrainKind FillAt(Int2 cell)
+            => IsOuterWall(cell) ? TerrainKind.Ground : ObstacleAt(cell);
 
         /// <summary>The obstacle kind at a tile, or <see cref="TerrainKind.Ground"/> where this view has nothing of its
         /// own to draw - plain ground, ore, the void and off-map cells alike. Collapsing all four into one "not an

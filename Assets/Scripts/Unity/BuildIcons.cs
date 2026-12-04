@@ -41,6 +41,7 @@ namespace Facet.Game
         /// <summary>The plate's half-extent and corner radius, in design units (the figure spans -1..1).</summary>
         private const float PlateHalf = 0.94f;
         private const float PlateCorner = 0.16f;
+        private static readonly bool NoPlate = true;
 
         /// <summary>Body outline width in design units - about two pixels at the key's size.</summary>
         private const float BodyOutline = 0.085f;
@@ -175,6 +176,7 @@ namespace Facet.Game
         /// <summary>The light ground every figure stands on, so a dark body reads against the dark bar.</summary>
         private void Plate()
         {
+            if (NoPlate) return;   // White-4: the figure stands straight on the dark key.
             Color ground = Color.Lerp(_palette.Platform, _palette.Belt, 0.12f);
             Add(RoundedSquare(PlateHalf, PlateCorner), ground, _palette.BeltRail, 0.035f);
         }
