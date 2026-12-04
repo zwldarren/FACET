@@ -38,8 +38,14 @@ namespace Facet.Game
         }
 
         /// <summary>Rasterised once and drawn scaled: 32 px reads round at the largest HUD size and is
-        /// nothing to build. Public so the tests measure in the same pixels the rasteriser writes.</summary>
+        /// nothing to build. Public so the tests measure in the same pixels the rasteriser writes. A set built
+        /// for a bigger figure passes its own size to the constructor.</summary>
         public const int Size = 32;
+
+        /// <summary>This set's raster, <see cref="Size"/> unless the constructor was given another: the status
+        /// card's weakness figure is drawn several times the chip's size, and a 32 px picture blown up that far
+        /// is soft at the edges.</summary>
+        private readonly int _size;
 
         /// <summary>The figure is built at this item radius - the half-extent of the item's own square -
         /// then fitted into the icon with a margin so the outline has room to be drawn inside the box.</summary>
@@ -73,7 +79,7 @@ namespace Facet.Game
         /// demo, where a top half has to look like a top half and not like a whole item.</summary>
         private readonly Icon[] _wholeByCode = new Icon[256];
 
-        private readonly Color32[] _pixels = new Color32[Size * Size];
+        private readonly Color32[] _pixels;
 
         /// <summary>Scratch for one build: each filled quadrant's point list (moved by the mineral's own
         /// offset) and its two colours, so rasterising an item allocates nothing but its own texture. The
@@ -92,9 +98,14 @@ namespace Facet.Game
         private readonly bool[] _markHorizontalSeam = new bool[Shape.QuadrantCount];
         private int _markCount;
 
-        public HudIcons(Palette palette)
+        public HudIcons(Palette palette, int size = Size)
         {
             _palette = palette ?? throw new ArgumentNullException(nameof(palette));
+            if (size < 8)
+                throw new ArgumentOutOfRangeException(nameof(size), size,
+                    "an icon under 8 px has no room for its outline");
+            _size = size;
+            _pixels = new Color32[size * size];
             _marks = palette.ShapeIcons(SilhouetteRadius, 0f);
         }
 
@@ -249,35 +260,35 @@ namespace Facet.Game
                 maxY = SilhouetteRadius;
             }
 
-            float scale = (Size - 2f) / Mathf.Max(0.001f, Mathf.Max(maxX - minX, maxY - minY));
+            float scale = (_size - 2f) / Mathf.Max(0.001f, Mathf.Max(maxX - minX, maxY - minY));
             var centre = new Vector2((minX + maxX) * 0.5f, (minY + maxY) * 0.5f);
 
             // The outline's width in the figure's own units: the rasteriser asks "is this pixel within this
             // much of an edge", and the edges are measured in tiles, not in icon pixels. It is capped at a
             // share of the figure's own radius, exactly as the map's mesh caps it, so a mark drawn small
             // here is a figure wearing an outline rather than an outline with a figure inside it.
-            float outline = Mathf.Min((Size * OutlineFraction) / scale,
+            float outline = Mathf.Min((_size * OutlineFraction) / scale,
                 SilhouetteRadius * _palette.OutlineMaxRadiusFraction);
 
             // The seams - the lines between the quadrants - at their own, thinner width, half from each
             // side. See NearEdge.
             float seamOutline = outline * _palette.SeamFraction * 0.5f;
 
-            for (int y = 0; y < Size; y++)
+            for (int y = 0; y < _size; y++)
             {
-                for (int x = 0; x < Size; x++)
+                for (int x = 0; x < _size; x++)
                 {
-                    var p = new Vector2((x + 0.5f - Size * 0.5f) / scale + centre.x,
-                        (y + 0.5f - Size * 0.5f) / scale + centre.y);
+                    var p = new Vector2((x + 0.5f - _size * 0.5f) / scale + centre.x,
+                        (y + 0.5f - _size * 0.5f) / scale + centre.y);
 
-                    _pixels[y * Size + x] = Sample(p, outline, seamOutline);
+                    _pixels[y * _size + x] = Sample(p, outline, seamOutline);
                 }
             }
 
             // Mipmapped and trilinear: the figure is drawn at 13 to 35 px from a 32 px picture, and a plain
             // bilinear sample skips texels below half size - at 50 % the thin outline would flicker in and
             // out instead of averaging into an edge. The pyramid of a 32 px texture is 1.3 KB.
-            var texture = new Texture2D(Size, Size, TextureFormat.RGBA32, true)
+            var texture = new Texture2D(_size, _size, TextureFormat.RGBA32, true)
             {
                 name = (fit ? "FACET/HudIcon/" : "FACET/HudCanvas/") + shape,
                 hideFlags = HideFlags.DontSave,
