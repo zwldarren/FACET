@@ -30,24 +30,24 @@ namespace Facet.Game
             public bool Valid => Texture != null;
         }
 
-        /// <summary>Rasterised once, drawn at about 40 px; trilinear and mipmapped so the outlines do not
-        /// step when the HUD scales down.</summary>
-        public const int Size = 64;
+        /// <summary>Rasterised once, drawn at ~48-72 px; trilinear and mipmapped so the outlines stay crisp
+        /// across 720p, 1080p and high-DPI displays.</summary>
+        public const int Size = 128;
 
         /// <summary>Sub-pixel samples per texel: the edges are anti-aliased against the design-space
         /// polygons, not the pixel grid.</summary>
         private const int Supersample = 2;
 
         /// <summary>The plate's half-extent and corner radius, in design units (the figure spans -1..1).</summary>
-        private const float PlateHalf = 0.94f;
+        private const float PlateHalf = 0.96f;
         private const float PlateCorner = 0.16f;
-        private static readonly bool NoPlate = true;
+        private static readonly bool NoPlate = false;
 
-        /// <summary>Body outline width in design units - about two pixels at the key's size.</summary>
-        private const float BodyOutline = 0.085f;
+        /// <summary>Body outline width in design units - crisp dark edge separating silhouettes from the plate.</summary>
+        private const float BodyOutline = 0.065f;
 
         /// <summary>Fine details draw thinner, or they become solid ink at this size.</summary>
-        private const float DetailOutline = 0.035f;
+        private const float DetailOutline = 0.028f;
 
         private readonly Palette _palette;
 
@@ -173,156 +173,239 @@ namespace Facet.Game
             return Bake(kind.ToString());
         }
 
-        /// <summary>The light ground every figure stands on, so a dark body reads against the dark bar.</summary>
+        /// <summary>The light map-toned ground every figure stands on, so dark machine silhouettes and cyan
+        /// details stay crisp against both dark keys and the cyan selected key.</summary>
         private void Plate()
         {
-            if (NoPlate) return;   // White-4: the figure stands straight on the dark key.
-            Color ground = Color.Lerp(_palette.Platform, _palette.Belt, 0.12f);
-            Add(RoundedSquare(PlateHalf, PlateCorner), ground, _palette.BeltRail, 0.035f);
+            if (NoPlate) return;
+            Color ground = Color.Lerp(_palette.Platform, _palette.Belt, 0.08f);
+            Color edge = Color.Lerp(_palette.Platform, _palette.Outline, 0.22f);
+            Add(RoundedSquare(PlateHalf, PlateCorner), ground, edge, 0.028f);
         }
 
         private void Belt()
         {
-            // A bed with a rail each side, then two arrows along it.
-            Add(Box(-0.88f, -0.34f, 0.88f, 0.34f, 0.06f), _palette.Belt, _palette.Outline, DetailOutline);
-            Add(Box(-0.88f, 0.34f, 0.88f, 0.41f), _palette.BeltRail, _palette.Outline, 0.012f);
-            Add(Box(-0.88f, -0.41f, 0.88f, -0.34f), _palette.BeltRail, _palette.Outline, 0.012f);
+            // Wide conveyor strip with clear rails and three bold chevrons pointing east.
+            Add(Box(-0.84f, -0.44f, 0.84f, 0.44f, 0.06f), _palette.BeltRail, _palette.Outline, DetailOutline);
+            Add(Box(-0.82f, -0.31f, 0.82f, 0.31f, 0.03f), _palette.Belt, Color.clear, 0f);
 
-            Add(Arrow(-0.44f, 0f, 0.20f, 0.38f), _palette.BeltArrow, _palette.BeltArrow, 0f);
-            Add(Arrow(0.22f, 0f, 0.20f, 0.38f), _palette.BeltArrow, _palette.BeltArrow, 0f);
+            Add(Chevron(-0.46f, 0f, 0.24f, 0.28f, 0.10f), _palette.BeltArrow, Color.clear, 0f);
+            Add(Chevron(0.00f, 0f, 0.24f, 0.28f, 0.10f), _palette.BeltArrow, Color.clear, 0f);
+            Add(Chevron(0.46f, 0f, 0.24f, 0.28f, 0.10f), _palette.BeltArrow, Color.clear, 0f);
         }
 
-        /// <summary>The fork: tall 1x2 two-lane body matching MachineRenderer and MachineDemo - recessed
-        /// lane channels, dividing seam, steel blade in the upper lane, accent IN arrow on the back, and
-        /// two OUT arrows on the front.</summary>
+        /// <summary>The fork: 1 input belt on upper-left, 2 output belts on the right, dark 1x2 housing,
+        /// prominent bright steel cutting blade in the upper lane, and transfer cue to the lower lane.</summary>
         private void Cutter()
         {
             Color body = BodyColor(BehaviorKind.Cutter);
-            Color channel = Color.Lerp(body, _palette.Outline, 0.28f);
+            Color channel = Color.Lerp(body, _palette.Outline, 0.35f);
+            Color bright = Color.Lerp(_palette.Platform, Color.white, 0.5f);
 
-            // Tall 1x2 rounded housing (matches East-facing Cutter on the map and in MachineDemo).
-            Add(Box(-0.48f, -0.82f, 0.48f, 0.82f, 0.11f), body, _palette.Outline, BodyOutline);
+            // 1 IN stub (upper-left) -> 2 OUT stubs (upper-right & lower-right) make the 1-to-2 fork instant.
+            BeltStubH(-0.88f, -0.42f, 0.36f, 0.20f);
+            BeltStubH(0.42f, 0.88f, 0.36f, 0.20f);
+            BeltStubH(0.42f, 0.88f, -0.36f, 0.20f);
 
-            // Upper (primary) and lower (displaced) lane channel beds.
-            Add(Box(-0.36f, 0.12f, 0.36f, 0.64f, 0.05f), channel, Color.clear, 0f);
-            Add(Box(-0.36f, -0.64f, 0.36f, -0.12f, 0.05f), channel, Color.clear, 0f);
+            // Tall 1x2 rounded housing.
+            Add(Box(-0.46f, -0.78f, 0.46f, 0.78f, 0.12f), body, _palette.Outline, BodyOutline);
 
-            // Dividing seam and cross-transfer slot.
-            Add(Box(-0.38f, -0.03f, 0.38f, 0.03f), _palette.Outline, Color.clear, 0f);
-            Add(Box(-0.07f, -0.38f, 0.07f, 0.38f), channel, Color.clear, 0f);
+            // Upper (cutting) and lower (displaced half) lane channels + cross-transfer slot.
+            Add(Box(-0.34f, 0.12f, 0.34f, 0.60f, 0.05f), channel, Color.clear, 0f);
+            Add(Box(-0.34f, -0.60f, 0.34f, -0.12f, 0.05f), channel, Color.clear, 0f);
+            Add(Box(-0.08f, -0.36f, 0.08f, 0.36f), channel, Color.clear, 0f);
 
-            // Prominent steel blade along the upper (primary) cutting lane.
-            Add(Box(-0.27f, 0.31f, 0.27f, 0.45f), _palette.Outline, Color.clear, 0f);
-            Add(Box(-0.23f, 0.34f, 0.23f, 0.42f), _palette.MachineIdle, Color.clear, 0f);
+            // Dividing seam between lanes.
+            Add(Box(-0.36f, -0.03f, 0.36f, 0.03f), _palette.Outline, Color.clear, 0f);
 
-            // Input arrow on the left (back) and two output arrows on the right (front).
-            Add(Arrow(-0.35f, 0.38f, 0.10f, 0.20f), _palette.HudAccent, _palette.Outline, 0f);
-            Add(Arrow(0.35f, 0.38f, 0.10f, 0.20f), _palette.MachineIdle, _palette.Outline, 0f);
-            Add(Arrow(0.35f, -0.38f, 0.10f, 0.20f), _palette.MachineIdle, _palette.Outline, 0f);
+            // High-contrast steel cutting blade across the upper lane.
+            Add(Box(-0.28f, 0.27f, 0.28f, 0.45f, 0.03f), bright, _palette.Outline, DetailOutline);
+            Add(Box(-0.22f, 0.34f, 0.22f, 0.38f), _palette.HudAccent, Color.clear, 0f);
+
+            // Transfer arrow showing the second half shifting down to the lower exit lane.
+            Add(Arrow(0f, -0.34f, 0.13f, 0.24f, -90f), _palette.MachineIdle, _palette.Outline, 0.015f);
+
+            // Bold flow arrows on the external belt stubs (1 IN on left, 2 OUT on right).
+            Add(Arrow(-0.68f, 0.36f, 0.11f, 0.20f), _palette.BeltArrow, Color.clear, 0f);
+            Add(Arrow(0.68f, 0.36f, 0.11f, 0.20f), _palette.BeltArrow, Color.clear, 0f);
+            Add(Arrow(0.68f, -0.36f, 0.11f, 0.20f), _palette.BeltArrow, Color.clear, 0f);
         }
 
         private void Rotator()
         {
-            _machineScale = 1.22f;
-            Add(Scaled(ProcMesh.Rounded(ProcMesh.RegularPolygon(6, 0.44f, 30f), 0.06f)),
+            Color bright = Color.Lerp(_palette.Platform, _palette.MachineIdle, 0.35f);
+
+            // Inline input & output belt stubs so it immediately reads as an inline belt operator.
+            BeltStubH(-0.88f, -0.48f, 0f, 0.22f);
+            BeltStubH(0.48f, 0.88f, 0f, 0.22f);
+            Add(Arrow(-0.70f, 0f, 0.11f, 0.18f), _palette.BeltArrow, Color.clear, 0f);
+            Add(Arrow(0.70f, 0f, 0.11f, 0.18f), _palette.BeltArrow, Color.clear, 0f);
+
+            // Rounded hexagon operator body.
+            Add(ProcMesh.Rounded(ProcMesh.RegularPolygon(6, 0.58f, 30f), 0.08f),
                 BodyColor(BehaviorKind.Rotator), _palette.Outline, BodyOutline);
 
-            // Almost a full turn, with an arrowhead: a quarter turn read as a stray fleck at forty pixels.
-            const float end = -150f;
-            Add(Arc(0.27f, 120f, end, 0.085f), _palette.MachineIdle, _palette.Outline, DetailOutline);
+            // Bold clockwise rotation arc + large arrowhead.
+            const float end = -135f;
+            Add(Arc(0.28f, 130f, end, 0.115f), bright, _palette.Outline, DetailOutline);
 
             float radians = end * Mathf.Deg2Rad;
-            var tip = new Vector2(Mathf.Cos(radians), Mathf.Sin(radians)) * 0.27f;
-            Add(Arrow(tip.x, tip.y, 0.13f, 0.28f, end - 90f), _palette.MachineIdle, _palette.Outline,
-                DetailOutline);
+            var tip = new Vector2(Mathf.Cos(radians), Mathf.Sin(radians)) * 0.28f;
+            Add(Arrow(tip.x, tip.y, 0.16f, 0.30f, end - 90f), bright, _palette.Outline, DetailOutline);
         }
 
         private void Stacker()
         {
-            _machineScale = 1.22f;
-            Add(Scaled(ProcMesh.Rounded(ProcMesh.RegularPolygon(6, 0.44f, 30f), 0.06f)),
+            // 2 vertical input belt stubs (top & bottom) + 1 output belt stub (right) showing 2-into-1 merge.
+            BeltStubV(0f, 0.48f, 0.88f, 0.22f);
+            BeltStubV(0f, -0.88f, -0.48f, 0.22f);
+            BeltStubH(0.48f, 0.88f, 0f, 0.22f);
+            Add(Arrow(0f, 0.70f, 0.11f, 0.18f, -90f), _palette.BeltArrow, Color.clear, 0f);
+            Add(Arrow(0f, -0.70f, 0.11f, 0.18f, 90f), _palette.BeltArrow, Color.clear, 0f);
+            Add(Arrow(0.70f, 0f, 0.11f, 0.18f, 0f), _palette.BeltArrow, Color.clear, 0f);
+
+            // Rounded hexagon operator body.
+            Add(ProcMesh.Rounded(ProcMesh.RegularPolygon(6, 0.58f, 30f), 0.08f),
                 BodyColor(BehaviorKind.Stacker), _palette.Outline, BodyOutline);
 
-            // The union: half-circle over half-square.
-            Badge(Shape.Of(Quad.Circle, Quad.Circle, Quad.Square, Quad.Square), 0.27f, -0.02f, -0.02f);
+            // Crisp stacked dual-mineral badge: circle half over square half.
+            Badge(Shape.Of(Quad.Circle, Quad.Circle, Quad.Square, Quad.Square), 0.32f, 0f, 0f);
         }
 
         private void Pipe()
         {
             Color body = BodyColor(BehaviorKind.Pipe);
+            Color shadow = new Color(0.06f, 0.07f, 0.09f, 1f);
 
-            // 3-tile symmetric bridge: left entry bed + IN arrow, middle elevated rails + collars,
-            // right exit bed + OUT arrow (matches MachineRenderer, CursorView, and MachineDemo).
-            Add(Box(-0.92f, -0.30f, -0.34f, 0.30f), _palette.BeltRail, Color.clear, 0f);
-            Add(Box(-0.92f, -0.22f, -0.34f, 0.22f), _palette.Belt, Color.clear, 0f);
-            Add(Arrow(-0.64f, 0f, 0.12f, 0.20f), _palette.HudAccent, Color.clear, 0f);
+            // Vertical crossing belt running UNDER the bridge so the over-crossing function is instant.
+            BeltStubV(0f, -0.86f, 0.86f, 0.24f);
+            Add(Chevron(0f, 0.58f, 0.13f, 0.16f, 0.06f, -90f), _palette.BeltArrow, Color.clear, 0f);
+            Add(Chevron(0f, -0.58f, 0.13f, 0.16f, 0.06f, -90f), _palette.BeltArrow, Color.clear, 0f);
 
-            Add(Box(0.34f, -0.30f, 0.92f, 0.30f), _palette.BeltRail, Color.clear, 0f);
-            Add(Box(0.34f, -0.22f, 0.92f, 0.22f), _palette.Belt, Color.clear, 0f);
-            Add(Arrow(0.64f, 0f, 0.12f, 0.20f), body, Color.clear, 0f);
+            // Left entry & right exit horizontal belt beds.
+            BeltStubH(-0.88f, -0.34f, 0f, 0.24f);
+            BeltStubH(0.34f, 0.88f, 0f, 0.24f);
+            Add(Arrow(-0.62f, 0f, 0.11f, 0.20f), _palette.BeltArrow, Color.clear, 0f);
+            Add(Arrow(0.62f, 0f, 0.11f, 0.20f), _palette.BeltArrow, Color.clear, 0f);
 
-            Add(Box(-0.34f, 0.14f, 0.34f, 0.30f), body, _palette.Outline, DetailOutline);
-            Add(Box(-0.34f, -0.30f, 0.34f, -0.14f), body, _palette.Outline, DetailOutline);
-            Add(Box(-0.40f, -0.40f, -0.28f, 0.40f), body, _palette.Outline, DetailOutline);
-            Add(Box(0.28f, -0.40f, 0.40f, 0.40f), body, _palette.Outline, DetailOutline);
+            // Subtle shadow under the elevated bridge span over the vertical belt.
+            Add(Box(-0.32f, -0.38f, 0.32f, 0.26f), Color.Lerp(_palette.Belt, shadow, 0.45f), Color.clear, 0f);
+
+            // Elevated bridge rails + bright accent centerlines + sturdy end collars.
+            Add(Box(-0.36f, 0.15f, 0.36f, 0.34f), body, _palette.Outline, DetailOutline);
+            Add(Box(-0.36f, -0.34f, 0.36f, -0.15f), body, _palette.Outline, DetailOutline);
+            Add(Box(-0.30f, 0.22f, 0.30f, 0.27f), _palette.MachineIdle, Color.clear, 0f);
+            Add(Box(-0.30f, -0.27f, 0.30f, -0.22f), _palette.MachineIdle, Color.clear, 0f);
+
+            Add(Box(-0.44f, -0.42f, -0.30f, 0.42f, 0.04f), body, _palette.Outline, DetailOutline);
+            Add(Box(0.30f, -0.42f, 0.44f, 0.42f, 0.04f), body, _palette.Outline, DetailOutline);
         }
 
-        /// <summary>1x2 classic balancer matching MachineRenderer, CursorView, and MachineDemo: tall 2-lane
-        /// housing, dual lane channels linked by a central balance bar + diamond, 2 IN arrows on left,
-        /// and 2 OUT arrows on right.</summary>
+        /// <summary>1x2 classic 2-to-2 balancer: 2 input belt stubs on left, 2 output belt stubs on right,
+        /// dark 2-lane housing, and a bold cross-balance bar + central diamond hub.</summary>
         private void Splitter()
         {
             Color body = BodyColor(BehaviorKind.Splitter);
-            Color channel = Color.Lerp(body, _palette.Outline, 0.28f);
+            Color channel = Color.Lerp(body, _palette.Outline, 0.35f);
+            Color bright = Color.Lerp(_palette.Platform, _palette.MachineIdle, 0.35f);
 
-            Add(Box(-0.48f, -0.82f, 0.48f, 0.82f, 0.11f), body, _palette.Outline, BodyOutline);
-            Add(Box(-0.36f, 0.14f, 0.36f, 0.64f, 0.05f), channel, Color.clear, 0f);
-            Add(Box(-0.36f, -0.64f, 0.36f, -0.14f, 0.05f), channel, Color.clear, 0f);
-            Add(Box(-0.18f, -0.44f, 0.18f, 0.44f), channel, Color.clear, 0f);
+            // 2 IN stubs on left + 2 OUT stubs on right immediately distinguish Splitter from Cutter.
+            BeltStubH(-0.88f, -0.42f, 0.36f, 0.20f);
+            BeltStubH(-0.88f, -0.42f, -0.36f, 0.20f);
+            BeltStubH(0.42f, 0.88f, 0.36f, 0.20f);
+            BeltStubH(0.42f, 0.88f, -0.36f, 0.20f);
 
-            // Central cross-balance bar + diamond hub.
-            Add(Box(-0.07f, -0.42f, 0.07f, 0.42f), _palette.Outline, Color.clear, 0f);
-            Add(Box(-0.04f, -0.40f, 0.04f, 0.40f), _palette.MachineIdle, Color.clear, 0f);
-            Add(ProcMesh.RegularPolygon(4, 0.19f, 0f), _palette.MachineIdle, _palette.Outline, DetailOutline);
+            Add(Box(-0.46f, -0.78f, 0.46f, 0.78f, 0.12f), body, _palette.Outline, BodyOutline);
+            Add(Box(-0.34f, 0.14f, 0.34f, 0.60f, 0.05f), channel, Color.clear, 0f);
+            Add(Box(-0.34f, -0.60f, 0.34f, -0.14f, 0.05f), channel, Color.clear, 0f);
+            Add(Box(-0.18f, -0.42f, 0.18f, 0.42f), channel, Color.clear, 0f);
 
-            // 2 IN arrows on the left (HudAccent) and 2 OUT arrows on the right (MachineIdle).
-            Add(Arrow(-0.35f, 0.38f, 0.10f, 0.20f), _palette.HudAccent, _palette.Outline, 0f);
-            Add(Arrow(-0.35f, -0.38f, 0.10f, 0.20f), _palette.HudAccent, _palette.Outline, 0f);
-            Add(Arrow(0.35f, 0.38f, 0.10f, 0.20f), _palette.MachineIdle, _palette.Outline, 0f);
-            Add(Arrow(0.35f, -0.38f, 0.10f, 0.20f), _palette.MachineIdle, _palette.Outline, 0f);
+            // Bold vertical balance bar with two-way arrows + bright central diamond hub.
+            Add(Box(-0.07f, -0.46f, 0.07f, 0.46f), _palette.Outline, Color.clear, 0f);
+            Add(Box(-0.04f, -0.42f, 0.04f, 0.42f), bright, Color.clear, 0f);
+            Add(Arrow(0f, 0.46f, 0.14f, 0.20f, 90f), bright, _palette.Outline, 0.015f);
+            Add(Arrow(0f, -0.46f, 0.14f, 0.20f, -90f), bright, _palette.Outline, 0.015f);
+            Add(ProcMesh.RegularPolygon(4, 0.22f, 0f), _palette.MachineIdle, _palette.Outline, DetailOutline);
+
+            // 2 IN arrows on left stubs + 2 OUT arrows on right stubs.
+            Add(Arrow(-0.68f, 0.36f, 0.11f, 0.20f), _palette.BeltArrow, Color.clear, 0f);
+            Add(Arrow(-0.68f, -0.36f, 0.11f, 0.20f), _palette.BeltArrow, Color.clear, 0f);
+            Add(Arrow(0.68f, 0.36f, 0.11f, 0.20f), _palette.BeltArrow, Color.clear, 0f);
+            Add(Arrow(0.68f, -0.36f, 0.11f, 0.20f), _palette.BeltArrow, Color.clear, 0f);
         }
 
         private void Turret()
         {
-            _machineScale = 1.22f;
-            Add(Scaled(ProcMesh.Rounded(ProcMesh.RegularPolygon(8, 0.44f), 0.06f)),
-                BodyColor(BehaviorKind.Turret), _palette.Outline, BodyOutline);
+            Color body = BodyColor(BehaviorKind.Turret);
+            Color mount = _palette.MachineBody;
 
-            // The barrel out to the right, and the round in the chamber.
-            Add(Box(0.14f, -0.11f, 0.92f, 0.11f), BodyColor(BehaviorKind.Turret), _palette.Outline,
-                DetailOutline);
+            // Octagon turret base + dark mechanical inner ring (keeps contrast sharp even with light TurretBody).
+            Add(ProcMesh.Rounded(ProcMesh.RegularPolygon(8, 0.56f), 0.08f),
+                body, _palette.Outline, BodyOutline);
+            Add(ProcMesh.Rounded(ProcMesh.RegularPolygon(8, 0.40f), 0.05f),
+                mount, _palette.Outline, DetailOutline);
 
-            Badge(Shape.Full(Quad.Circle), 0.22f, -0.08f, 0f);
+            // Thick cannon barrel pointing right with a distinct muzzle collar.
+            Add(Box(0.14f, -0.14f, 0.86f, 0.14f, 0.03f), mount, _palette.Outline, DetailOutline);
+            Add(Box(0.70f, -0.18f, 0.88f, 0.18f, 0.03f), body, _palette.Outline, DetailOutline);
+
+            // Ammo round seated in the chamber.
+            Badge(Shape.Full(Quad.Circle), 0.24f, -0.06f, 0f);
         }
 
-        /// <summary>Top-down disposal / shredder pit matching MachineRenderer, MachineDemo, and CursorView:
-        /// rounded dark housing, four inward intake arrows, dark pit with a red hazard rim and bold red X.</summary>
+        /// <summary>Top-down disposal / shredder pit: rounded dark housing, four bold inward intake arrows,
+        /// dark pit with a red hazard rim and prominent red X.</summary>
         private void Sink()
         {
-            _machineScale = 1.22f;
-            Add(Scaled(ProcMesh.Rounded(ProcMesh.RegularPolygon(4, (0.5f - 0.08f) * 1.4143f, 45f), 0.06f)),
+            Add(Box(-0.66f, -0.66f, 0.66f, 0.66f, 0.14f),
                 BodyColor(BehaviorKind.Sink), _palette.Outline, BodyOutline);
 
             // Central dark disposal pit with red hazard rim and bold red shredder X.
-            Add(Box(-0.30f, -0.30f, 0.30f, 0.30f, 0.05f), _palette.Outline, _palette.Jam, 0.045f);
-            Add(RotatePts(Box(-0.22f, -0.05f, 0.22f, 0.05f), 45f), _palette.Jam, Color.clear, 0f);
-            Add(RotatePts(Box(-0.22f, -0.05f, 0.22f, 0.05f), -45f), _palette.Jam, Color.clear, 0f);
+            Add(Box(-0.34f, -0.34f, 0.34f, 0.34f, 0.06f), _palette.Outline, _palette.Jam, 0.055f);
+            Add(RotatePts(Box(-0.24f, -0.06f, 0.24f, 0.06f), 45f), _palette.Jam, Color.clear, 0f);
+            Add(RotatePts(Box(-0.24f, -0.06f, 0.24f, 0.06f), -45f), _palette.Jam, Color.clear, 0f);
 
-            // Four inward intake arrows.
-            Add(Arrow(-0.48f, 0f, 0.12f, 0.22f), _palette.MachineIdle, _palette.Outline, 0f);
-            Add(Arrow(0.48f, 0f, 0.12f, 0.22f, 180f), _palette.MachineIdle, _palette.Outline, 0f);
-            Add(Arrow(0f, 0.48f, 0.12f, 0.22f, -90f), _palette.MachineIdle, _palette.Outline, 0f);
-            Add(Arrow(0f, -0.48f, 0.12f, 0.22f, 90f), _palette.MachineIdle, _palette.Outline, 0f);
+            // Four bold inward intake arrows.
+            Color arrowColor = Color.Lerp(_palette.Platform, _palette.MachineIdle, 0.35f);
+            Add(Arrow(-0.52f, 0f, 0.14f, 0.22f, 0f), arrowColor, _palette.Outline, 0.015f);
+            Add(Arrow(0.52f, 0f, 0.14f, 0.22f, 180f), arrowColor, _palette.Outline, 0.015f);
+            Add(Arrow(0f, 0.52f, 0.14f, 0.22f, -90f), arrowColor, _palette.Outline, 0.015f);
+            Add(Arrow(0f, -0.52f, 0.14f, 0.22f, 90f), arrowColor, _palette.Outline, 0.015f);
+        }
+
+        private void BeltStubH(float xMin, float xMax, float cy, float halfH)
+        {
+            float rail = Mathf.Max(0.05f, halfH * 0.28f);
+            Add(Box(xMin, cy - halfH, xMax, cy + halfH, 0.03f), _palette.BeltRail, _palette.Outline, 0.018f);
+            Add(Box(xMin + 0.02f, cy - halfH + rail, xMax - 0.02f, cy + halfH - rail), _palette.Belt, Color.clear, 0f);
+        }
+
+        private void BeltStubV(float cx, float yMin, float yMax, float halfW)
+        {
+            float rail = Mathf.Max(0.05f, halfW * 0.28f);
+            Add(Box(cx - halfW, yMin, cx + halfW, yMax, 0.03f), _palette.BeltRail, _palette.Outline, 0.018f);
+            Add(Box(cx - halfW + rail, yMin + 0.02f, cx + halfW - rail, yMax - 0.02f), _palette.Belt, Color.clear, 0f);
+        }
+
+        /// <summary>A crisp V-shaped directional chevron pointing along <paramref name="angleDegrees"/> (0 is east).</summary>
+        private static Vector2[] Chevron(float x, float y, float halfWidth, float length, float thickness,
+            float angleDegrees = 0f)
+        {
+            float halfLen = length * 0.5f;
+            var pts = new[]
+            {
+                new Vector2(-halfLen, halfWidth),
+                new Vector2(-halfLen + thickness, halfWidth),
+                new Vector2(halfLen, 0f),
+                new Vector2(-halfLen + thickness, -halfWidth),
+                new Vector2(-halfLen, -halfWidth),
+                new Vector2(halfLen - thickness, 0f),
+            };
+            Vector2[] oriented = Mathf.Approximately(angleDegrees, 0f) ? pts : RotatePts(pts, angleDegrees);
+            var placed = new Vector2[oriented.Length];
+            for (int i = 0; i < oriented.Length; i++)
+                placed[i] = oriented[i] + new Vector2(x, y);
+            return placed;
         }
 
         private static Vector2[] RotatePts(Vector2[] pts, float degrees)

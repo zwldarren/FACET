@@ -96,7 +96,8 @@ namespace Facet.Game
                 float bottom = y + (Joins(patch, Dir.South) ? 0f : inset);
                 float top = y + 1f - (Joins(patch, Dir.North) ? 0f : inset);
 
-                AppendRect(left, bottom, right, top, Colors.ShapePatchBed);
+                Color bed = BedColor(patch.Mineral);
+                AppendRect(left, bottom, right, top, bed);
                 // White-4: a plain dark plate; the grains are retired.
 
                 // A cell a belt has been laid on keeps the bed and loses the mark: the mark's job is "there is
@@ -105,7 +106,7 @@ namespace Facet.Game
                 // the run is eating the vein is the belt itself, tinted toward the mineral it stands on.
                 if (World.Belts.TryGet(patch.Cell, out _)) continue;
 
-                AppendMark(patch.Mineral, new Vector2(x + 0.5f, y + 0.5f));
+                AppendMark(patch.Mineral, new Vector2(x + 0.5f, y + 0.5f), bed);
             }
 
             EndSprites();
@@ -190,10 +191,15 @@ namespace Facet.Game
         /// <summary>0..1 from the low bits of a hash.</summary>
         private static float Unit(uint h) => (h & 0xFFFFFFu) / 16777215f;
 
+        /// <summary>Subtle mineral tint on the dark ore bed so two veins remain distinguishable at a glance
+        /// even when belts cover their surface marks.</summary>
+        private Color BedColor(Quad mineral)
+            => Color.Lerp(Colors.ShapePatchBed, Colors.MineralColor(mineral), 0.14f);
+
         /// <summary>The mineral's whole figure in one piece: fill and one outline around the finished shape, so
         /// no seam is drawn through the middle of a single-mineral vein. An authored sprite is a whole mark in
         /// its own frame and takes the quadrant path instead, which is the one place a sprite can be drawn.</summary>
-        private void AppendMark(Quad mineral, Vector2 centre)
+        private void AppendMark(Quad mineral, Vector2 centre, Color bed)
         {
             VisualStyle style = _icons.Style(mineral, Shape.NE);
             if (style == null) return;
@@ -214,8 +220,8 @@ namespace Facet.Game
             AppendPolygon(points, centre + new Vector2(0.045f, -0.045f), shade, shade, 0f);
             AppendPolygon(points, centre, style.Fill, style.Fill, 0f);
             float gap = 0.012f;
-            AppendRect(centre.x - gap, centre.y - radius, centre.x + gap, centre.y + radius, Colors.ShapePatchBed);
-            AppendRect(centre.x - radius, centre.y - gap, centre.x + radius, centre.y + gap, Colors.ShapePatchBed);
+            AppendRect(centre.x - gap, centre.y - radius, centre.x + gap, centre.y + radius, bed);
+            AppendRect(centre.x - radius, centre.y - gap, centre.x + radius, centre.y + gap, bed);
         }
     }
 }

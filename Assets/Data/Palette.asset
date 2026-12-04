@@ -41,7 +41,7 @@ MonoBehaviour:
   TankBody: {r: 0.6588, g: 0.0784, b: 0.1216, a: 1}
   SpawnMarker: {r: 0.9098, g: 0.1255, b: 0.1804, a: 1}
   CircleMineral: {r: 0.1843, g: 0.7216, b: 1, a: 1}
-  SquareMineral: {r: 0.1843, g: 0.7216, b: 1, a: 1}
+  SquareMineral: {r: 0.9608, g: 0.6824, b: 0.1412, a: 1}
   Core: {r: 0.9451, g: 0.949, b: 0.9569, a: 1}
   CoreDamage: {r: 0.9098, g: 0.1255, b: 0.1804, a: 1}
   CursorOk: {r: 0.1843, g: 0.7216, b: 1, a: 1}

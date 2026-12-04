@@ -1112,11 +1112,6 @@ namespace Facet.Game
                 panel.Tiles.Add(BindTile(row, kinds[i], i,
                     new Rect(i * spacing, 0f, panel.TileWidth, height), tileWidth));
 
-            // White-4: the sketch's keys are smaller - the whole bar at four-fifths, still centred.
-            const float compact = 0.8f;
-            root.localScale = new Vector3(compact, compact, 1f);
-            root.anchoredPosition += new Vector2(rect.width * (1f - compact) * 0.5f, 0f);
-
             return panel;
         }
 
