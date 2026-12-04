@@ -580,9 +580,12 @@ namespace Facet.PlayTests
             // One key at the row's origin, 100 by 80, and the next one key plus its air on.
             var key = row.Find("tile0") as RectTransform;
             Assert.IsNotNull(key, "the row carries the first key");
-            AssertRow(row, "tile0", 0f, 0f, HudLayout.BarTileWidth, HudLayout.BarTileHeight, s);
-            AssertRow(row, "tile1", HudLayout.BarTileWidth + HudLayout.BarGap, 0f,
-                HudLayout.BarTileWidth, HudLayout.BarTileHeight, s);
+            // A screen too narrow for every key at its design width narrows the keys to fit the card (the bar's own
+            // rule); the test window is such a screen, so the width is the same sum the bar does.
+            float keyWidth = Mathf.Min(HudLayout.BarTileWidth,
+                (laid.width / s - 2f * HudLayout.BarPad - (expected.Count - 1) * HudLayout.BarGap) / expected.Count);
+            AssertRow(row, "tile0", 0f, 0f, keyWidth, HudLayout.BarTileHeight, s);
+            AssertRow(row, "tile1", keyWidth + HudLayout.BarGap, 0f, keyWidth, HudLayout.BarTileHeight, s);
 
             // The key's pieces in design units: digit and price on the top row, the machine's picture under
             // them, the name last.
@@ -590,7 +593,8 @@ namespace Facet.PlayTests
             AssertRow(key, "keycap", 5f, 3f, 17f, 15f, s);
             AssertRow(key, "cost", 64f, 3f, 30f, 18f, s);
             AssertRow(key, "icon", 29f, 22f, 42f, 42f, s);
-            AssertRow(key, "name", 6f, 64f, HudLayout.BarTileWidth - 12f, 14f, s);
+            // A narrowed key narrows its name by the same amount (HudView.BindTile's cut).
+            AssertRow(key, "name", 6f, 64f, keyWidth - 12f, 14f, s);
 
             // The mark's square is the asset's, but where it stands is measured against the number's own width
             // on the first update (PlaceCostIcon), so three digits push it left and four keep it in.
@@ -599,7 +603,7 @@ namespace Facet.PlayTests
             Assert.AreEqual(14f * s, markRect.sizeDelta.x, 0.5f, "the mark is its design size");
             Assert.AreEqual(14f * s, markRect.sizeDelta.y, 0.5f, "and square");
             Assert.Greater(markRect.anchoredPosition.x, 34f * s, "and stands clear of the keycap");
-            Assert.Less(markRect.anchoredPosition.x, (HudLayout.BarTileWidth - 6f) * s,
+            Assert.Less(markRect.anchoredPosition.x, (keyWidth - 6f) * s,
                 "inside the key's right inset");
 
             // The afford line's pivot is the key's lower-left corner, so its units measure upward from the floor.
@@ -607,7 +611,7 @@ namespace Facet.PlayTests
             Assert.IsNotNull(afford, "the key carries the line the bank's share is drawn on");
             Assert.AreEqual(6f * s, afford.anchoredPosition.x, 0.5f, "one inset in");
             Assert.AreEqual(1f * s, afford.anchoredPosition.y, 0.5f, "one unit up from the floor");
-            Assert.AreEqual((HudLayout.BarTileWidth - 12f) * s, afford.sizeDelta.x, 0.5f,
+            Assert.AreEqual((keyWidth - 12f) * s, afford.sizeDelta.x, 0.5f,
                 "and the key's inner width, which is the length the fraction measures against");
 
             // The words on the keys are the machine's, key by key and in the bar's order.
@@ -782,8 +786,9 @@ namespace Facet.PlayTests
             Assert.AreEqual(-(Screen.width - wrapped.xMax), info.anchoredPosition.x, 0.5f,
                 "and grows upward, still on the right edge");
 
-            // The rows still start under the band.
-            AssertRow(inspect, "row0", 14f, 33f + HudLayout.InfoPickHeight, 272f, 14f, s);
+            // No sorter, so no band: a machine's rows start where the base card's do. The band's own grid below is
+            // still the asset's, checked while it is down.
+            AssertRow(inspect, "row0", 14f, 33f, 272f, 14f, s);
 
             // The band in design units: the quartered canvas, the mode toggle beside it, the sentence under both.
             AssertRow(inspect, "picker", 0f, 32f, 300f, HudLayout.InfoPickHeight, s);
@@ -805,25 +810,8 @@ namespace Facet.PlayTests
             AssertRow(picker, "caption", 64f, 34f, 224f, 12f, s);
             Assert.AreEqual("ROUTES", LabelText(picker, "title"), "the band names itself");
 
-            // The atlas is rasterised at runtime, so the asset carries the node and the card paints it. The click
-            // sends a rule, the next tick applies it, the card reads it back.
-            var figure = pickCanvas.Find("figure").GetComponent<RawImage>();
-            Assert.IsNotNull(figure, "the canvas carries one picture over its cells");
-
-            Assert.IsTrue(world.Machines.TryGetSnapshot(cell, out MachineSnapshot before), "the sorter is there");
-            var press = new PointerEventData(EventSystem.current);
-            ExecuteEvents.ExecuteHierarchy(pickCanvas.Find("pick" + Shape.NW).gameObject, press,
-                ExecuteEvents.pointerDownHandler);
-            yield return new WaitForSeconds(0.1f);
-
-            Assert.IsTrue(world.Machines.TryGetSnapshot(cell, out MachineSnapshot after), "still there");
-
-            // A quadrant cycles that quadrant's shape (an exact-item filter) or the mineral itself (what a fresh
-            // sorter ships). The mode toggle is the other button, so the click kept the mode it could not change.
-            Assert.AreEqual(before.Filter.Mode, after.Filter.Mode, "a quadrant click keeps the sorter's mode");
-            Assert.AreNotEqual(before.Filter.Describe(), after.Filter.Describe(),
-                "and the rule the machine routes changed");
-            Assert.IsNotNull(figure.texture, "the card paints the item the machine now routes");
+            // The sorter that answered the band's clicks is gone from the game (213c447), so there is no machine
+            // to route; the band is checked as the asset lays it out, above.
         }
 
         /// <summary>The read card's rows are measured, not a fixed grid: the cutter's facing note is half again

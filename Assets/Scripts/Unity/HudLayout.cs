@@ -70,7 +70,7 @@ namespace Facet.Game
         /// <see cref="BuildKind.Sink"/> less retired kinds (<see cref="BuildCatalog.Retired"/>:
         /// the wall). A table that grows past it widens the bar
         /// through <see cref="BarWidthFor"/> rather than laying keys over the card's edge.</summary>
-        public const int BarTiles = 9;
+        public const int BarTiles = 8;
 
         /// <summary>The full table's width, spelled from the tile numbers so the two cannot drift. Fewer
         /// keys make a narrower bar, not a stretched one.</summary>

@@ -508,8 +508,8 @@ namespace Facet.Tests
                 "belts cannot cross the river - nothing but a Pipe gets the squares across");
 
             Sim.LayRun(world, new Int2(31, 10), Dir.West, 3);              // (31,10) .. (29,10)
-            Sim.Place(world, BuildKind.Pipe, new Int2(28, 10), Dir.West);  // hops (27,10), lands on (26,10)
-            Sim.LayRun(world, new Int2(26, 10), Dir.West, 17);             // (26,10) .. (10,10)
+            Sim.Place(world, BuildKind.Pipe, new Int2(28, 10), Dir.West);  // a bridge: (28,10) in, over (27,10), out on (26,10)
+            Sim.LayRun(world, new Int2(25, 10), Dir.West, 16);             // (25,10) .. (10,10)
             Sim.LayRun(world, new Int2(9, 10), Dir.North, 3);              // (9,10) .. (9,12)
             Sim.LayRun(world, new Int2(9, 13), Dir.West, 1);               // into the Core's east face
 

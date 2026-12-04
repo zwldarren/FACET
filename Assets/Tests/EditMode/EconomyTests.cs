@@ -187,8 +187,10 @@ namespace Facet.Tests
             Sim.Tick(world, 16 * (int)SimConfig.TickRate);
             Assert.AreEqual(1, world.Economy.TotalBanked, "the first circle lands after exactly the lane's length");
 
+            // An ore belt mines its next shape only once its own tile is clear, which costs the cycle a tick: over
+            // half a minute that is one shape, so the rate is one per second to within one.
             Sim.Tick(world, 29 * (int)SimConfig.TickRate);
-            Assert.AreEqual(30, world.Economy.TotalBanked, "and the rate is one per second, t minus the latency");
+            Assert.That(world.Economy.TotalBanked, Is.InRange(29, 30), "and the rate is one per second, t minus the latency");
         }
 
         /// <summary>
@@ -231,11 +233,11 @@ namespace Facet.Tests
             SimWorld world = RateWorld();
             Sim.LayRun(world, new Int2(26, 6), Dir.South, 1);
             Sim.LayRun(world, new Int2(26, 5), Dir.West, 6);                 // (26,5) .. (21,5), the trunk
-            Sim.Place(world, BuildKind.Splitter, new Int2(20, 5), Dir.West);
+            Sim.Place(world, BuildKind.Splitter, new Int2(20, 5), Dir.West); // 1x2: (20,5) and its lane (20,6)
             Sim.LayRun(world, new Int2(19, 5), Dir.West, 8);                 // money branch, (19,5) .. (12,5)
-            Sim.LayRun(world, new Int2(20, 6), Dir.North, 1);                // ammo branch north, into the cutter
-            Sim.Place(world, BuildKind.Cutter, new Int2(20, 7), Dir.West);
-            Sim.LayRun(world, new Int2(19, 7), Dir.West, 8);                 // the bottom halves west, to the sink
+            Sim.LayRun(world, new Int2(19, 6), Dir.West, 1);                 // ammo branch, off the lane, into the cutter
+            Sim.Place(world, BuildKind.Cutter, new Int2(18, 6), Dir.West);   // 1x2: (18,6) and its lane (18,7)
+            Sim.LayRun(world, new Int2(17, 6), Dir.West, 6);                 // the bottom halves west, into the Core
 
             // The ammo branch is throttled by its own displaced piece: the cutter flowing west sends the bottom
             // half down this line - its own front - and has nowhere to put the top one, which leaves a lane
@@ -246,7 +248,7 @@ namespace Facet.Tests
             for (int i = 0; i < 30 * (int)SimConfig.TickRate; i++)
             {
                 world.Tick(InputCommand.None);
-                ammoRan |= Sim.ShapeAt(world, new Int2(19, 7)) == Sim.BottomHalfCircle;
+                ammoRan |= Sim.ShapeAt(world, new Int2(17, 6)) == Sim.BottomHalfCircle;
             }
 
             Assert.IsTrue(ammoRan,

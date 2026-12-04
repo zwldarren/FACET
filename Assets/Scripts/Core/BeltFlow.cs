@@ -5,11 +5,11 @@ namespace Facet.Core
     /// <summary>
     /// How many lines each belt carries, read off the layout - the rule that lets a merge keep up.
     ///
-    /// A belt cell holds one item, so a run carries <see cref="SimConfig.BeltSpeed"/> items a second and no
+    /// An ordinary belt cell holds one item, so a run carries <see cref="SimConfig.BeltSpeed"/> items a second and no
     /// more. Two lines merged into one - by a splitter, or by one belt running into the side of another -
     /// bring twice that, and at one speed the merged run could only take half: both feeders backed up behind
-    /// the join and the merge bought nothing. So a belt runs as many times the base speed as there are lines
-    /// feeding it. An ordinary run carries 1; the run out of a two-into-one splitter carries 2, and so does
+    /// the join and the merge bought nothing. So a belt stacks as many items per tile as there are lines feeding
+    /// it, all moving at the one base speed (<see cref="BeltField.MaxStack"/>). An ordinary run carries 1; the run out of a two-into-one splitter carries 2, and so does
     /// everything downstream of it, through turns and across a pipe, until the line is split again.
     ///
     /// <list type="bullet">
@@ -32,7 +32,7 @@ namespace Facet.Core
     /// </summary>
     internal sealed class BeltFlow
     {
-        /// <summary>The most lines one belt carries: four times the base speed, past what a single splitter can
+        /// <summary>The most lines one belt carries: four items stacked on a tile, past what a single splitter can
         /// merge (three in, one out) but not by much.</summary>
         public const int MaxLines = 4;
 

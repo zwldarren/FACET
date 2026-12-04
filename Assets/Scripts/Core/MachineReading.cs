@@ -207,8 +207,8 @@ namespace Facet.Core
         /// </summary>
         public static string BeltPace(SimConfig config, int lines)
             => lines > 1
-                ? lines + "× speed · fed by " + lines + " lines, so it carries " +
-                  ShapesPerSecond(config.BeltSpeed * lines)
+                ? "fed by " + lines + " lines · stacks up to " + System.Math.Min(lines, BeltField.MaxStack) +
+                  " per tile, so it carries " + ShapesPerSecond(config.BeltSpeed * System.Math.Min(lines, BeltField.MaxStack))
                 : string.Empty;
 
         // ---------------------------------------------------------------- the live card

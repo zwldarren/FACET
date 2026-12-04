@@ -321,7 +321,8 @@ namespace Facet.Game
             bool fedFromEntry = feeds != 0;
             bool exitFull = TakesFrom(belt.Cell + belt.Direction.Offset());
 
-            float p = Mathf.Repeat(_phase * belt.Lines, 1f);
+            // One pace for every belt: a merge stacks its items rather than running faster, so its arrows do too.
+            float p = Mathf.Repeat(_phase, 1f);
             // A run that starts on ore starts at the vein's edge, so its arrows only begin past the figure.
             float bedStart = fedFromEntry ? 0f : World.Terrain.HasOre(belt.Cell) ? 0.8f : 0.5f - halfWidth;
             float bedEnd = exitFull ? 1f : 0.5f + 0.32f;

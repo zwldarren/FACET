@@ -3,9 +3,10 @@ using System.Collections.Generic;
 
 namespace Facet.Core
 {
-    /// <summary>State of one belt cell. A cell holds at most one item, which makes throughput equal to its
-    /// speed - <see cref="SimConfig.BeltSpeed"/> times the lines it carries (<see cref="BeltField.LinesAt"/>) -
-    /// and a jam a single locatable cell.</summary>
+    /// <summary>State of one belt cell, read as its <em>head</em>: the oldest item on the tile, the one a machine
+    /// or the Core takes and the one that hands on. A merged cell stacks up to as many items as the lines it carries
+    /// (<see cref="BeltField.CapacityAt"/>) behind the head, all at the one base speed, so a cell's throughput is
+    /// <see cref="SimConfig.BeltSpeed"/> times its lines - and a jam is still a single locatable cell.</summary>
     public struct BeltState
     {
         /// <summary>Which way items leave this cell.</summary>
@@ -63,7 +64,7 @@ namespace Facet.Core
         public bool Blocked;
 
         /// <summary>How many lines this cell carries - <see cref="BeltField.LinesAt"/>: 1 on an ordinary run,
-        /// more downstream of a merge, and the multiple of the base speed its chevrons slide at.</summary>
+        /// more downstream of a merge, and how many items the tile stacks at once.</summary>
         public int Lines;
     }
 
@@ -99,6 +100,26 @@ namespace Facet.Core
 
         private readonly BeltState[] _state;
 
+        /// <summary>How many items one cell can hold at once: as many as the lines it carries, up to this. A merge
+        /// stacks its lines on one tile instead of running them through it faster.</summary>
+        public const int MaxStack = BeltFlow.MaxLines;
+
+        private const int QueueSlots = MaxStack - 1;
+
+        /// <summary>The items behind a cell's head, oldest first: <see cref="BeltState"/> is the head - the one a
+        /// machine or the Core takes, and the one that hands on - and these ride behind it on the same tile.
+        /// <see cref="QueueSlots"/> per cell, the first <c>_queued[i]</c> of them in use.</summary>
+        private readonly QueuedItem[] _queue;
+        private readonly byte[] _queued;
+
+        private struct QueuedItem
+        {
+            public Shape Item;
+            public float Progress;
+            public Dir Entry;
+            public Vec2 PreviousWorldPosition;
+        }
+
         /// <summary>How many lines each cell carries, as <see cref="BeltFlow"/> last read the layout. 0 - a cell
         /// laid since - reads as 1, so a new belt runs at the base speed until the next tick says otherwise.
         /// Kept beside <see cref="_state"/> rather than in it: it is a fact about the layout, not about what is
@@ -107,7 +128,6 @@ namespace Facet.Core
 
         private readonly byte[] _memo;
         private readonly bool[] _visiting;
-        private readonly bool[] _claimed;
 
         /// <summary>Commit list for the current tick, in post-order: successors before predecessors.</summary>
         private readonly List<int> _handoffOrder = new List<int>();
@@ -136,10 +156,11 @@ namespace Facet.Core
 
             int cells = grid.Width * grid.Height;
             _state = new BeltState[cells];
+            _queue = new QueuedItem[cells * QueueSlots];
+            _queued = new byte[cells];
             _lines = new byte[cells];
             _memo = new byte[cells];
             _visiting = new bool[cells];
-            _claimed = new bool[cells];
         }
 
         public bool Has(Int2 cell) => _grid.Get(cell) == TileKind.Belt;
@@ -164,11 +185,66 @@ namespace Facet.Core
 
         /// <summary>
         /// How many lines this belt carries: 1 on an ordinary run, 2 downstream of two lines merging, and so on
-        /// up to <see cref="BeltFlow.MaxLines"/>. The cell runs that many times <see cref="SimConfig.BeltSpeed"/>,
-        /// and since a cell holds one item, carries that many times as much - which is what lets a merge keep
-        /// up with both of the lines feeding it. 0 off a belt.
+        /// up to <see cref="BeltFlow.MaxLines"/>. The cell stacks that many items at once at the base speed, so it
+        /// carries that many times as much - which is what lets a merge keep up with both of the lines feeding it.
+        /// 0 off a belt.
         /// </summary>
         public int LinesAt(Int2 cell) => Has(cell) ? LinesOf(_grid.Index(cell)) : 0;
+
+        /// <summary>How many items this belt cell holds right now: its head and the ones stacked behind it.</summary>
+        public int CountAt(Int2 cell) => Has(cell) ? CountOf(_grid.Index(cell)) : 0;
+
+        /// <summary>How many items this belt cell can hold: one per line it carries, up to <see cref="MaxStack"/>.
+        /// 0 off a belt.</summary>
+        public int CapacityAt(Int2 cell) => Has(cell) ? CapacityOf(_grid.Index(cell)) : 0;
+
+        private int CountOf(int index) => (_state[index].HasItem ? 1 : 0) + _queued[index];
+
+        private int CapacityOf(int index) => Math.Min(MaxStack, LinesOf(index));
+
+        /// <summary>Put an item on a cell: as its head when it has none, otherwise at the back of its stack. The
+        /// caller has checked the room.</summary>
+        private void Enqueue(int index, Shape item, float progress, Dir entry, Vec2 previous)
+        {
+            if (!_state[index].HasItem)
+            {
+                _state[index].Item = item;
+                _state[index].Progress = progress;
+                _state[index].Entry = entry;
+                _state[index].PreviousWorldPosition = previous;
+                return;
+            }
+
+            int q = index * QueueSlots + _queued[index];
+            _queue[q] = new QueuedItem { Item = item, Progress = progress, Entry = entry, PreviousWorldPosition = previous };
+            _queued[index]++;
+        }
+
+        /// <summary>The head has gone (handed on, taken, or destroyed with a jam): the oldest item behind it steps
+        /// up, keeping where it had got to on the tile.</summary>
+        private void PromoteQueue(int index)
+        {
+            _state[index].Item = Shape.None;
+            _state[index].Progress = 0f;
+            if (_queued[index] == 0) return;
+
+            int baseSlot = index * QueueSlots;
+            QueuedItem next = _queue[baseSlot];
+            _state[index].Item = next.Item;
+            _state[index].Progress = next.Progress;
+            _state[index].Entry = next.Entry;
+            _state[index].PreviousWorldPosition = next.PreviousWorldPosition;
+
+            for (int k = 1; k < _queued[index]; k++) _queue[baseSlot + k - 1] = _queue[baseSlot + k];
+            _queued[index]--;
+            _queue[baseSlot + _queued[index]] = default;
+        }
+
+        private void ClearQueue(int index)
+        {
+            for (int k = 0; k < QueueSlots; k++) _queue[index * QueueSlots + k] = default;
+            _queued[index] = 0;
+        }
 
         private int LinesOf(int index) => _lines[index] == 0 ? 1 : _lines[index];
 
@@ -194,6 +270,7 @@ namespace Facet.Core
             int i = _grid.Index(cell);
             _state[i] = default;
             _state[i].Direction = direction;
+            ClearQueue(i);
             _lines[i] = 0;
             Revision++;
             return true;
@@ -219,6 +296,7 @@ namespace Facet.Core
             if (_state[i].Jammed) JamCount--;
             if (_state[i].Blocked) BlockedCount--;
             _state[i] = default;
+            ClearQueue(i);
             _lines[i] = 0;
             _terrain.Release(cell);
             Revision++;
@@ -253,8 +331,7 @@ namespace Facet.Core
             int i = _grid.Index(cell);
             if (_state[i].Jammed) JamCount--;
             _state[i].Jammed = false;
-            _state[i].Item = Shape.None;
-            _state[i].Progress = 0f;
+            PromoteQueue(i);
             Revision++;
             _events.JamCleared(cell);
             return true;
@@ -278,8 +355,7 @@ namespace Facet.Core
             if (!_state[i].HasItem) return false;
 
             shape = _state[i].Item;
-            _state[i].Item = Shape.None;
-            _state[i].Progress = 0f;
+            PromoteQueue(i);
 
             if (_state[i].Jammed)
             {
@@ -305,8 +381,17 @@ namespace Facet.Core
             if (!TrySpawnItem(cell, shape)) return false;
 
             int i = _grid.Index(cell);
-            _state[i].Progress = 0.5f;
-            _state[i].PreviousWorldPosition = WorldPositionOf(cell, 0.5f, _state[i].Entry, _state[i].Direction);
+            if (_queued[i] == 0)
+            {
+                _state[i].Progress = 0.5f;
+                _state[i].PreviousWorldPosition = WorldPositionOf(cell, 0.5f, _state[i].Entry, _state[i].Direction);
+            }
+            else
+            {
+                int q = i * QueueSlots + _queued[i] - 1;
+                _queue[q].Progress = 0.5f;
+                _queue[q].PreviousWorldPosition = SlotPosition(i, _queued[i], 0.5f, _queue[q].Entry);
+            }
             return true;
         }
 
@@ -319,12 +404,10 @@ namespace Facet.Core
             if (shape.IsEmpty || !Has(cell)) return false;
 
             int i = _grid.Index(cell);
-            if (_state[i].Jammed || _state[i].HasItem) return false;
+            if (_state[i].Jammed || CountOf(i) >= CapacityOf(i)) return false;
 
-            _state[i].Item = shape;
-            _state[i].Progress = 0f;
-            _state[i].Entry = entry;
-            _state[i].PreviousWorldPosition = WorldPositionOf(cell, 0f, entry, _state[i].Direction);
+            int slot = CountOf(i);
+            Enqueue(i, shape, 0f, entry, SlotPosition(i, slot, 0f, entry));
             return true;
         }
 
@@ -374,23 +457,41 @@ namespace Facet.Core
             {
                 if (!_state[i].HasItem) continue;
                 _state[i].PreviousWorldPosition = PositionOf(i);
+                for (int k = 0; k < _queued[i]; k++)
+                {
+                    int q = i * QueueSlots + k;
+                    _queue[q].PreviousWorldPosition = SlotPosition(i, k + 1, _queue[q].Progress, _queue[q].Entry);
+                }
             }
         }
 
         /// <summary>Pass 1. An item advances to the end of its own cell and no further - it need not know
         /// whether the next cell is free, because progress 1 <em>is</em> the boundary it queues on. Each cell
-        /// moves at its own pace, <paramref name="beltSpeed"/> times the lines it carries, so a merged run
-        /// clears a cell as fast as its feeders fill it.</summary>
+        /// moves its items at <paramref name="beltSpeed"/>, merged or not; a merged run keeps up with its feeders by
+        /// stacking them, not by moving faster.</summary>
         private void AdvanceProgress(float dt, float beltSpeed)
         {
+            // One speed for every belt: a merge stacks its lines on the tile (see MaxStack) rather than running them
+            // through it faster, so what the player sees moving is always the same pace.
             float step = beltSpeed * dt;
 
             for (int i = 0; i < _state.Length; i++)
             {
-                if (!_state[i].HasItem || _state[i].Jammed || _state[i].Progress >= 1f) continue;
+                if (!_state[i].HasItem || _state[i].Jammed) continue;
 
-                float p = _state[i].Progress + step * LinesOf(i);
-                _state[i].Progress = p >= 1f - ProgressEpsilon ? 1f : p;
+                if (_state[i].Progress < 1f)
+                {
+                    float p = _state[i].Progress + step;
+                    _state[i].Progress = p >= 1f - ProgressEpsilon ? 1f : p;
+                }
+
+                for (int k = 0; k < _queued[i]; k++)
+                {
+                    int q = i * QueueSlots + k;
+                    if (_queue[q].Progress >= 1f) continue;
+                    float p = _queue[q].Progress + step;
+                    _queue[q].Progress = p >= 1f - ProgressEpsilon ? 1f : p;
+                }
             }
         }
 
@@ -412,24 +513,20 @@ namespace Facet.Core
             // Pass 3: commit in post-order, so a cell vacating this tick is emptied before the cell
             // behind it fills it. Writing in plain index order would overwrite the item of a cell that
             // had not moved yet and then move the wrong item.
-            Array.Clear(_claimed, 0, _claimed.Length);
             for (int k = 0; k < _handoffOrder.Count; k++)
             {
                 int i = _handoffOrder[k];
 
                 int n = _grid.Index(_grid.CellOf(i) + _state[i].Direction.Offset());
-                if (_claimed[n]) continue;   // merge: the first claimant in commit order wins
 
-                _claimed[n] = true;
-                _state[n].Item = _state[i].Item;
-                _state[n].Progress = 0f;
-                // It came in travelling the way the cell behind points, whichever way this cell points -
-                // so it starts on the shared edge, where the cell behind left it, and turns at the centre.
-                _state[n].Entry = _state[i].Direction;
-                _state[n].PreviousWorldPosition = _state[i].PreviousWorldPosition;
+                // Room is read now, after every cell ahead has committed: a full cell whose head left this tick
+                // has room again, and a merge's claimants fill the stack in commit order until it is full.
+                if (CountOf(n) >= CapacityOf(n)) continue;
 
-                _state[i].Item = Shape.None;
-                _state[i].Progress = 0f;
+                // It came in travelling the way the cell behind points, whichever way this cell points - so it
+                // starts on the shared edge, where the cell behind left it, and turns at the centre.
+                Enqueue(n, _state[i].Item, 0f, _state[i].Direction, _state[i].PreviousWorldPosition);
+                PromoteQueue(i);
             }
         }
 
@@ -463,8 +560,9 @@ namespace Facet.Core
 
             int n = _grid.Index(next);
             if (_state[n].Jammed) return false;
-            if (!_state[n].HasItem) return true;
+            if (CountOf(n) < CapacityOf(n)) return true;
 
+            // Full: room opens only if its head moves on this tick.
             return _state[n].Progress >= 1f && CanHandoff(n);
         }
 
@@ -472,6 +570,8 @@ namespace Facet.Core
         public void Clear()
         {
             Array.Clear(_state, 0, _state.Length);
+            Array.Clear(_queue, 0, _queue.Length);
+            Array.Clear(_queued, 0, _queued.Length);
             Array.Clear(_lines, 0, _lines.Length);
             JamCount = 0;
             BlockedCount = 0;
@@ -546,10 +646,32 @@ namespace Facet.Core
                     PreviousPosition = s.PreviousWorldPosition,
                     Position = WorldPositionOf(cell, s.Progress, s.Entry, s.Direction),
                 });
+
+                for (int k = 0; k < _queued[i]; k++)
+                {
+                    QueuedItem q = _queue[i * QueueSlots + k];
+                    into.Add(new ItemSnapshot
+                    {
+                        Shape = q.Item,
+                        PreviousPosition = q.PreviousWorldPosition,
+                        Position = SlotPosition(i, k + 1, q.Progress, q.Entry),
+                    });
+                }
             }
         }
 
         /// <summary>Where the item on cell <paramref name="index"/> is now.</summary>
+        /// <summary>How far each item stacked behind the head is drawn off it, in tiles: up and to the left, so a
+        /// stack reads as a pile of the same pieces rather than as one.</summary>
+        public const float StackOffset = 0.11f;
+
+        /// <summary>Where the item in stack slot <paramref name="slot"/> (0 is the head) is drawn.</summary>
+        private Vec2 SlotPosition(int index, int slot, float progress, Dir entry)
+        {
+            Vec2 at = WorldPositionOf(_grid.CellOf(index), progress, entry, _state[index].Direction);
+            return slot == 0 ? at : at + new Vec2(-StackOffset * slot, StackOffset * slot);
+        }
+
         private Vec2 PositionOf(int index)
         {
             ref readonly BeltState s = ref _state[index];
