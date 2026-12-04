@@ -145,8 +145,8 @@ MonoBehaviour:
     Reveal: 0
     AddsOre: []
   - Step: 22
-    Text: "Place it in the blue gap. Press Q or E until its arrow points UP, then click."
-    Hint: "Shapes leave by the arrow. If it points the wrong way, right-click to remove it and try again."
+    Text: "Place it in the blue gap. Click to drop it in - it connects to belts on any side."
+    Hint: "A Rotator takes shapes from any incoming belt and sends them out any outgoing belt."
     Target: {x: 14, y: 6}
     Ghost:
     - Build: 3

@@ -94,23 +94,23 @@ namespace Facet.Tests
         }
 
         [Test]
-        public void TheDefaultFacingCannotCompleteThePlacementStep()
+        public void TheDefaultFacingCompletesThePlacementStepAndFeedsTheGun()
         {
             PlayToThePlacement();
             Assert.AreEqual(Dir.East, _world.PlacementDirection);
             Press(Gap);
             Assert.IsTrue(_world.Machines.Has(Gap));
-            Ticks(300);
-            Assert.AreEqual(TutorialStep.PlaceRotator, _world.Tutorial.Current.Step, "its arrow must point up");
+            Assert.AreEqual(TutorialStep.LoadWaveShape, _world.Tutorial.Current.Step,
+                "a rotator reads its ports off the belts around it, so any facing works");
+
+            for (int i = 0; i < 1800 && _world.Tutorial.Current.Step == TutorialStep.LoadWaveShape; i++)
+                _world.Tick(InputCommand.None);
+            Assert.AreEqual(TutorialStep.StartWave, _world.Tutorial.Current.Step);
 
             _world.Tick(new InputCommand(removeHeld: true, cursorCell: Gap));
-            Assert.IsFalse(_world.Machines.Has(Gap), "the player's own rotator can be taken away and redone");
+            Assert.IsFalse(_world.Machines.Has(Gap), "the player's own rotator can still be taken away");
             _world.Tick(InputCommand.None);
             Assert.AreEqual(30, _world.Economy.Shapes);
-
-            _world.Tick(new InputCommand(cursorCell: Gap, selected: BuildKind.Rotator, rotateSteps: -1));
-            Press(Gap);
-            Assert.AreEqual(TutorialStep.LoadWaveShape, _world.Tutorial.Current.Step);
         }
 
         [Test]

@@ -246,16 +246,17 @@ namespace Facet.Core
         public readonly Operators Requires;
 
         /// <summary>Does this machine's own facing mean anything? A
-        /// pipe carries across in its facing, a cutter's cut line is selected by it, a rotator's outlet is
-        /// the side it faces, a sorter sends its filtered shape out that side, and a turret's barrel rests
-        /// where it faces - all six are placed by aiming them, and a view can draw that facing. False for
-        /// the hubs that read their ports off the belts around them (a stacker, a splitter): their stored
-        /// facing is never read, so an arrow would promise what turning cannot set. False for a sink too,
-        /// which eats from every side at once and has no outlet an arrow could point down.
+        /// pipe carries across in its facing, a cutter's cut line is selected by it, a splitter's two lanes
+        /// run along it, and a turret's barrel rests where it faces - all are placed by aiming them, and a
+        /// view can draw that facing. False for machines that read their ports off the belts around them
+        /// (a rotator, a stacker): their stored facing is never read, so an arrow would promise what turning
+        /// cannot set. False for a sink too, which eats from every side at once and has no outlet an arrow
+        /// could point down.
         /// Asked by the ghost that draws the arrow and the HUD that names the side.</summary>
         public bool UsesFacing
             => Tile == TileKind.Belt
                || (Behavior != BehaviorKind.None
+                   && Behavior != BehaviorKind.Rotator
                    && Behavior != BehaviorKind.Stacker
                    && Behavior != BehaviorKind.Sink);
 

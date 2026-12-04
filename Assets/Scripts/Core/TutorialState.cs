@@ -334,8 +334,7 @@ namespace Facet.Core
                     return _selected == BuildKind.Rotator || TryLessonMachine(BehaviorKind.Rotator, out _);
 
                 case TutorialStep.PlaceRotator:
-                    if (!TryLessonMachine(BehaviorKind.Rotator, out MachineSnapshot rotator)) return false;
-                    return HasGhostFacing(BuildKind.Rotator, rotator.Direction);
+                    return TryLessonMachine(BehaviorKind.Rotator, out _);
 
                 case TutorialStep.LoadWaveShape:
                     return LessonTurretHoldsWaveShape();

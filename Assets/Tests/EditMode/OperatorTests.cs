@@ -418,6 +418,49 @@ namespace Facet.Tests
             Assert.AreEqual(0, Sim.ItemCount(world), "and it never went anywhere");
         }
 
+        [Test]
+        public void TheRotator_AcceptsAnyInputSideAndPushesToAnyOutletSide_RegardlessOfFacing()
+        {
+            // A rotator has no fixed facing: a single placement (always Dir.East here) handles straight-through
+            // in every direction and 90-degree turns from any side to any other side.
+            (Dir inSide, Dir outSide)[] routes =
+            {
+                (Dir.West, Dir.East),
+                (Dir.East, Dir.West),
+                (Dir.South, Dir.North),
+                (Dir.North, Dir.South),
+                (Dir.West, Dir.North),
+                (Dir.South, Dir.West),
+                (Dir.East, Dir.South),
+                (Dir.North, Dir.East),
+            };
+
+            foreach (var (inSide, outSide) in routes)
+            {
+                SimWorld world = Sim.NewWorld(20, 12);
+                var center = new Int2(4, 2);
+                Int2 input = center + inSide.Offset();
+                Int2 outlet = center + outSide.Offset();
+
+                Sim.LayRun(world, input, inSide.Opposite(), 1);
+                Sim.Place(world, BuildKind.Rotator, center, Dir.East);
+                Sim.LayRun(world, outlet, outSide, 1);
+
+                world.Machines.PortMasksAt(center, out DirMask inMask, out DirMask outMask);
+                Assert.IsTrue(inMask.Has(inSide), inSide + "->" + outSide + ": input port detected");
+                Assert.IsTrue(outMask.Has(outSide), inSide + "->" + outSide + ": outlet port detected");
+                Assert.IsFalse(outMask.Has(inSide), inSide + "->" + outSide + ": input belt is not an outlet");
+
+                Assert.IsTrue(world.Belts.TrySpawnItem(input, Sim.BottomHalfCircle));
+                TickUntil(world, 30 * 5, () => !Sim.ShapeAt(world, outlet).IsEmpty);
+                Assert.AreEqual(Sim.LeftHalfCircle, Sim.ShapeAt(world, outlet),
+                    inSide + "->" + outSide + ": turned piece leaves by the wired outlet");
+            }
+
+            Assert.IsFalse(ContentDatabase.Default.Machine(BuildKind.Rotator).UsesFacing,
+                "rotator ports are read off the belts around it, so it does not use a facing");
+        }
+
         /// <summary>A rotator at (4,2) facing <paramref name="facing"/>, fed from the west and wired one
         /// belt out the side it faces.</summary>
         private static SimWorld RotatorWorld(Dir facing, out Int2 outlet)

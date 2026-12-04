@@ -329,9 +329,8 @@ namespace Facet.Core
         /// <paramref name="outMask"/>: every side with an outlet belt on it (<see cref="IsOutletDirection"/>:
         /// anything not pointing back in), when the machine's kind has an output there. A cutter's is the side it
         /// faces, on each of the two tiles it stands on (the two pieces of its cut leave by the front of
-        /// one tile each); a rotator's is the side it faces; a stacker, splitter and sorter read their
-        /// outlets off the belts around them (every side wired that way); a pipe (lands two cells ahead) and
-        /// a turret (never pushes) get none.
+        /// one tile each); a rotator and stacker read their outlets off the belts around them (every side
+        /// wired that way); a pipe (lands two cells ahead) and a turret (never pushes) get none.
         ///
         /// This answers for <em>one tile</em>. A machine that stands on two has ports on both, so its
         /// snapshot carries the union of the two (<see cref="MachineField.SnapshotOf"/>) while a view that
@@ -403,14 +402,13 @@ namespace Facet.Core
         {
             switch (behavior)
             {
-                case BehaviorKind.Rotator: return facing == side;
-
                 // Both pieces leave at once, each out of the front of its own tile: the blade tile the belt
                 // fed, and - a lane over - the second tile. So on either tile it is the facing side that is
                 // an outlet; the rest are inputs. See MachineFootprint for why the cutter is two tiles.
                 case BehaviorKind.Cutter:
                 case BehaviorKind.Splitter: return facing == side;
 
+                case BehaviorKind.Rotator:
                 case BehaviorKind.Stacker: return true;
 
                 case BehaviorKind.None:

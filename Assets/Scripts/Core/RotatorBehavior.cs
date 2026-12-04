@@ -3,10 +3,10 @@ using System;
 namespace Facet.Core
 {
     /// <summary>
-    /// The orientation fix. It eats any shape, waits out its interval (0.75 s) and turns the item a
-    /// quarter clockwise, out the side it faces. There is exactly one direction of turn, on purpose:
-    /// counter-clockwise is three of these in series, which is a logistics puzzle in itself rather than a
-    /// second machine's worth of content.
+    /// The orientation fix. It eats any shape from any incoming belt, waits out its interval (0.75 s) and
+    /// turns the item a quarter clockwise, then pushes it out through any wired outlet belt. There is
+    /// exactly one direction of turn, on purpose: counter-clockwise is three of these in series, which is
+    /// a logistics puzzle in itself rather than a second machine's worth of content.
     ///
     /// Its second job is repair. The briefing asks for a top half-circle and the line is running bottom
     /// halves - one turn fixes it, and two turns would be the piece the briefing did not ask for, because
@@ -42,15 +42,16 @@ namespace Facet.Core
                     rotator.Carried = rotator.Carried.RotatedCW();
                 }
 
-                // Turned, and waiting only for room. It leaves on the tick its turn completes when the outlet
-                // is free; when it is not, this is where the machine waits, and the item is not turned again.
-                // A full outlet is backpressure and not a stoppage; a facing with no outlet belt on it is the
-                // one wait that will never end by itself, and it is what gets counted.
-                bool pushed = MachineDelivery.TryPushOutSide(ctx.Belts, cell, rotator.Direction, rotator.Carried);
+                // Turned, and waiting only for room. It leaves on the tick its turn completes when any
+                // wired outlet is free; when none is free, this is where the machine waits, and the item
+                // is not turned again. A full outlet is backpressure and not a stoppage; having no outlet
+                // belt on any side is the one wait that will never end by itself, and it is what gets
+                // counted.
+                bool pushed = MachineDelivery.TryPushOut(ctx.Belts, ref rotator, cell, rotator.Carried);
                 if (pushed) rotator.Carried = Shape.None;
 
                 MachineClock.Waiting(ref rotator,
-                    !pushed && !MachineDelivery.IsOutput(ctx.Belts, cell, rotator.Direction));
+                    !pushed && !MachineDelivery.HasOutlet(ctx.Belts, cell, DirMask.All));
                 return;
             }
 
