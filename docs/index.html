@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" style="--w: 960; --h: 600;">
+<html lang="en" style="--w: 1280; --h: 800;">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,9 +15,9 @@
         <p class="tagline">An enemy's weakness is a shape, and what your factory builds is what your guns fire.</p>
       </header>
 
-      <!-- The play area: a fixed 960x600 frame (the size the HUD is laid out for), scaled down to fit a smaller
-           window and letterboxed in fullscreen. The canvas fills the frame; Unity keeps its render size matched
-           to the canvas, so the game always sees the same aspect. -->
+      <!-- The play area: keeps the game's 16:10 aspect ratio, scaling up to fill desktop viewports and
+           shrinking cleanly on smaller windows (letterboxed in fullscreen). Unity keeps its render size
+           matched to the canvas, and HudLayout.Scale scales the HUD to match. -->
       <section class="frame" id="frame">
         <canvas id="game" tabindex="-1" aria-label="FACET"></canvas>
 
