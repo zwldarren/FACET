@@ -4,9 +4,9 @@ using NUnit.Framework;
 namespace Facet.Tests
 {
     /// <summary>
-    /// EditMode tests for the lines a belt carries: a run downstream of a merge runs as many times the base
-    /// speed as there are lines feeding it, so the merge keeps up with both of its feeds instead of backing
-    /// them up. Worlds use the 20x12 test map, whose Core stands at (8,4)-(11,7); every layout keeps clear of
+    /// EditMode tests for the lines a belt carries: a run downstream of a merge stacks as many items per tile as
+    /// there are lines feeding it (see BeltStackTests), so the merge keeps up with both of its feeds instead of
+    /// backing them up. Worlds use the 20x12 test map, whose Core stands at (8,4)-(11,7); every layout keeps clear of
     /// it so the sink cannot eat the items under test.
     /// </summary>
     public class BeltFlowTests
