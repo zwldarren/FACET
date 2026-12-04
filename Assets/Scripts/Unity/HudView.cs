@@ -1493,7 +1493,7 @@ namespace Facet.Game
             // muted - so it reads as an answer offered, not as another task.
             bool hint = _hintPinned && !tutorial.Complete && !string.IsNullOrEmpty(tutorial.Current.Hint);
             _tasks.Hint.Show(hint);
-            if (hint) _tasks.Hint.Set(tutorial.Current.Hint, HudInk.Muted(_palette));
+            if (hint) _tasks.Hint.Set(PlainKeys(tutorial.Current.Hint, tutorial.Current), HudInk.Muted(_palette));
         }
 
         /// <summary>
@@ -1537,7 +1537,7 @@ namespace Facet.Game
             if (tutorial.Complete || _hintStep == steps) return;
             if (_world.TickCount - _stepTick < HintDelayTicks) return;
 
-            string hint = tutorial.Current.Hint;
+            string hint = PlainKeys(tutorial.Current.Hint, tutorial.Current);
             if (string.IsNullOrEmpty(hint)) return;
 
             _hintStep = steps;
@@ -1586,10 +1586,24 @@ namespace Facet.Game
                 bool current = i == tutorial.StepsCompleted;
                 lines.Append("<color=").Append(current ? accent : done).Append('>').Append(i + 1)
                     .Append("</color>  <color=").Append(current ? live : done).Append('>')
-                    .Append(tutorial.TaskAt(i).Text).Append("</color>");
+                    .Append(PlainKeys(tutorial.TaskAt(i).Text, tutorial.TaskAt(i))).Append("</color>");
             }
 
             return lines.ToString();
+        }
+
+        /// <summary>A lesson line's key tokens as bracketed keys, for the task card and the toast, which draw no
+        /// keycaps: "[1]" where the coach would draw a chip (see <see cref="LessonKeys"/>).</summary>
+        private string PlainKeys(string text, TutorialTask task)
+        {
+            BuildKind building = TutorialScript.TryRequiredBuilding(task.Step, out BuildKind required) ? required
+                : task.Opens.Length > 0 ? task.Opens[0] : BuildKind.Belt;
+            return LessonKeys.Plain(text, building, kind =>
+            {
+                for (int i = 0; i < _world.BarCount; i++)
+                    if (_world.BarKindAt(i) == kind) return BuildInput.HotkeyLabel(i);
+                return null;
+            });
         }
 
         // ------------------------------------------------------------------ toast

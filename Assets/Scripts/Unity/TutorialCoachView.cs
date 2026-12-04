@@ -433,7 +433,7 @@ namespace Facet.Game
             TrackTurrets();
             PrepareFeedRoute(task);
             LayoutBoxes(task, scale, done: false);
-            Fill(counter, task.Title, WithHotkey(task.Text, task), hint, button,
+            Fill(counter, WithHotkey(task.Title, task), WithHotkey(task.Text, task), hint, button,
                 scale, _palette.HudAccent, demo);
 
             // Combat lines are never dimmed: the player has to see the enemies wherever they walk. A
@@ -855,20 +855,21 @@ namespace Facet.Game
         }
 
         /// <summary>
-        /// A line's words with <c>{key}</c> replaced by the digit that picks its building on the bar right now. The
-        /// bar numbers its keys by position, so a turret is 2 on a bar of two and 0 on a full one; a line that wrote
-        /// the digit down would go wrong the moment the bar changed. Not on the bar: the line just says "its key".
+        /// A line's words with its key tokens drawn as keycaps (see <see cref="LessonKeys"/>): <c>{key}</c> is the bar
+        /// key of the line's building right now, <c>{key:Belt}</c> a named building's, <c>{key:N}</c> any other key.
+        /// The bar numbers its keys by position, so a line that wrote the digit down would go wrong the moment the
+        /// bar changed.
         /// </summary>
         private string WithHotkey(string text, TutorialTask task)
-        {
-            if (string.IsNullOrEmpty(text) || !text.Contains("{key}")) return text;
+            => LessonKeys.Expand(text, LineBuilding(task), BarKeyOf, _palette.HudAccent);
 
-            BuildKind building = LineBuilding(task);
+        /// <summary>The digit that picks a building on the bar now, or null when the bar does not carry it.</summary>
+        private string BarKeyOf(BuildKind building)
+        {
             for (int i = 0; i < _world.BarCount; i++)
                 if (_world.BarKindAt(i) == building)
-                    return text.Replace("{key}", BuildInput.HotkeyLabel(i));
-
-            return text.Replace("{key}", "its key");
+                    return BuildInput.HotkeyLabel(i);
+            return null;
         }
 
         /// <summary>Note the turrets standing now and remember the one that appeared last. A turret that is
@@ -1505,9 +1506,10 @@ namespace Facet.Game
             _panelFrame = HudUi.AdoptBorder(ImageNode(_panel, "frame"), _palette.HudAccent, 14f, 2.5f);
 
             _counter = Label(_panel, "counter", 11f, FontStyle.Bold, wrap: false, tracked: true);
-            _title = Label(_panel, "title", TitleSize, FontStyle.Bold, wrap: true, tracked: false);
-            _body = Label(_panel, "body", BodySize, FontStyle.Normal, wrap: true, tracked: false);
-            _hint = Label(_panel, "hint", BodySize - 3f, FontStyle.Italic, wrap: true, tracked: false);
+            // Rich text, so a key a line names is drawn as a keycap (LessonKeys) rather than as a bare letter.
+            _title = Label(_panel, "title", TitleSize, FontStyle.Bold, wrap: true, tracked: false, rich: true);
+            _body = Label(_panel, "body", BodySize, FontStyle.Normal, wrap: true, tracked: false, rich: true);
+            _hint = Label(_panel, "hint", BodySize - 3f, FontStyle.Italic, wrap: true, tracked: false, rich: true);
 
             // A button is a root with three named pieces under it - the shape HudUi.AdoptButton wires.
             RectTransform buttonRoot = Node(_panel, "next");
@@ -1544,11 +1546,12 @@ namespace Facet.Game
             return rt;
         }
 
-        private HudText Label(RectTransform parent, string name, float size, FontStyle style, bool wrap, bool tracked)
+        private HudText Label(RectTransform parent, string name, float size, FontStyle style, bool wrap, bool tracked,
+            bool rich = false)
         {
             RectTransform rt = Node(parent, name);
             rt.gameObject.AddComponent<TextMeshProUGUI>();
-            return HudUi.AdoptText(rt, size, style, TextAnchor.UpperLeft, wrap, tracked);
+            return HudUi.AdoptText(rt, size, style, TextAnchor.UpperLeft, wrap, tracked, rich);
         }
 
         private static RectTransform Node(Transform parent, string name)
