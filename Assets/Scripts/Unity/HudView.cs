@@ -1663,10 +1663,9 @@ namespace Facet.Game
                     break;
 
                 case TutorialFocus.WaveChips:
-                    if (!Shown(_status.Root)) break;
-                    union.Add(_status.NextLabel.Rect);
-                    for (int i = 0; i < _status.Chips.Length; i++)
-                        if (_status.Chips[i].Back.Rect.gameObject.activeInHierarchy) union.Add(_status.Chips[i].Back.Rect);
+                    // The wave's weakness is the WEAK TO band now; the chip rows it replaced are never shown.
+                    if (!Shown(_status.Root) || _weakBand == null || !_weakBand.Rect.gameObject.activeInHierarchy) break;
+                    union.Add(_weakBand.Rect);
                     break;
 
                 case TutorialFocus.WaveButton:
