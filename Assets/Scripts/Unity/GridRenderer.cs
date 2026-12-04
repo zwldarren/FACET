@@ -55,6 +55,8 @@ namespace Facet.Game
         {
             float half = Mathf.Max(Colors.GridLinePixels * frame.WorldPerPixel * 0.5f, MinHalfWidth);
 
+            // White-4: one sheet of paper under the whole map and its margin, so the outside is white too.
+            AppendRect(-Margin, -Margin, _grid.Width + Margin, _grid.Height + Margin, Colors.Platform);
             AppendGround();
 
             // Every boundary with ground on at least one side gets a line; ground on both sides is an ordinary grid
@@ -70,6 +72,83 @@ namespace Facet.Game
                 AppendRuns(alongY: false, x => LiveRowBoundary(x, y),
                     (start, end) => AppendRect(start, y - half, end, y + half, Colors.GridLine));
             }
+
+            AppendOutsideGrid(half);
+            AppendFrameMarks(frame.WorldPerPixel);
+        }
+
+        /// <summary>White-4: how far the paper runs past the map on every side, in tiles.</summary>
+        private const int Margin = 48;
+
+        /// <summary>White-4: the grid carries on past the map's edge, over the same light paper, so the map reads as
+        /// a drawing on a sheet. Every boundary the map's own pass did not draw is drawn here, merged into runs.</summary>
+        private void AppendOutsideGrid(float half)
+        {
+            int minX = -Margin, maxX = _grid.Width + Margin, minY = -Margin, maxY = _grid.Height + Margin;
+            for (int x = minX; x <= maxX; x++)
+            {
+                int y = minY;
+                while (y < maxY)
+                {
+                    if (LiveColumnBoundary(x, y)) { y++; continue; }
+                    int start = y;
+                    while (y < maxY && !LiveColumnBoundary(x, y)) y++;
+                    AppendRect(x - half, start, x + half, y, Colors.GridLine);
+                }
+            }
+
+            for (int y = minY; y <= maxY; y++)
+            {
+                int x = minX;
+                while (x < maxX)
+                {
+                    if (LiveRowBoundary(x, y)) { x++; continue; }
+                    int start = x;
+                    while (x < maxX && !LiveRowBoundary(x, y)) x++;
+                    AppendRect(start, y - half, x, y + half, Colors.GridLine);
+                }
+            }
+        }
+
+        /// <summary>White-4: the sketch's registration marks - an L at each corner of the map's drawn extent, one
+        /// tile out, and a small cross every few tiles along the four sides between them.</summary>
+        private void AppendFrameMarks(float pixel)
+        {
+            int x0 = int.MaxValue, y0 = int.MaxValue, x1 = int.MinValue, y1 = int.MinValue;
+            for (int y = 0; y < _grid.Height; y++)
+                for (int x = 0; x < _grid.Width; x++)
+                {
+                    if (!Drawn(new Int2(x, y))) continue;
+                    if (x < x0) x0 = x;
+                    if (y < y0) y0 = y;
+                    if (x + 1 > x1) x1 = x + 1;
+                    if (y + 1 > y1) y1 = y + 1;
+                }
+            if (x0 == int.MaxValue) return;
+
+            // On the edge line: the outer wall is one tile thick, and the line runs along its inner side.
+            float left = x0 + 1f, bottom = y0 + 1f, right = x1 - 1f, top = y1 - 1f;
+            float t = Mathf.Max(1.5f * pixel, MinHalfWidth);
+            const float arm = 1.2f, cross = 0.25f, step = 6f;
+            Color ink = Colors.Outline;
+
+            // Corners.
+            AppendRect(left - t, bottom - t, left + arm, bottom + t, ink);
+            AppendRect(left - t, bottom - t, left + t, bottom + arm, ink);
+            AppendRect(right - arm, bottom - t, right + t, bottom + t, ink);
+            AppendRect(right - t, bottom - t, right + t, bottom + arm, ink);
+            AppendRect(left - t, top - t, left + arm, top + t, ink);
+            AppendRect(left - t, top - arm, left + t, top + t, ink);
+            AppendRect(right - arm, top - t, right + t, top + t, ink);
+            AppendRect(right - t, top - arm, right + t, top + t, ink);
+
+
+        }
+
+        private void Cross(float x, float y, float r, float t, Color ink)
+        {
+            AppendRect(x - r, y - t, x + r, y + t, ink);
+            AppendRect(x - t, y - r, x + t, y + r, ink);
         }
 
         /// <summary>Fill every run of adjacent ground in a row: one quad per run, so a plain map is one quad per row

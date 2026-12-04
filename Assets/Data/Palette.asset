@@ -12,40 +12,243 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 75a172f1f272102429ca4cf452076179, type: 3}
   m_Name: Palette
   m_EditorClassIdentifier: FACET.Game::Facet.Game.Palette
-  ViewMaterial: {fileID: 2100000, guid: d1e414ddfd7d4cecbac0b80c85cf89e0, type: 2}
-  Background: {r: 0.098, g: 0.1098, b: 0.1255, a: 1}
-  Platform: {r: 0.949, g: 0.9373, b: 0.9059, a: 1}
-  GridLine: {r: 0.1059, g: 0.1216, b: 0.1412, a: 0.06}
+  Background: {r: 0.8314, g: 0.8471, b: 0.8706, a: 1}
+  Platform: {r: 0.9333, g: 0.9412, b: 0.9529, a: 1}
+  GridLine: {r: 0.0588, g: 0.0667, b: 0.0824, a: 0.07}
   GridLinePixels: 1
-  Outline: {r: 0.1059, g: 0.1216, b: 0.1412, a: 1}
+  Outline: {r: 0.0588, g: 0.0667, b: 0.0824, a: 1}
   OutlinePixels: 2
+  SeamFraction: 0.5
+  OutlineMaxRadiusFraction: 0.18
+  DemandFigureRadius: 0.22
   CursorEdgePixels: 5
   Shadow: {r: 0.1059, g: 0.1216, b: 0.1412, a: 0.16}
   ShadowOffsetPixels: {x: 3.5, y: -4}
   ShadowSpread: 1.75
-  Belt: {r: 0.7843, g: 0.7608, b: 0.7059, a: 1}
-  BeltArrow: {r: 0.4196, g: 0.4, b: 0.349, a: 1}
-  BeltRail: {r: 0.5608, g: 0.5412, b: 0.4902, a: 1}
-  Jam: {r: 0.7647, g: 0.2275, b: 0.1569, a: 1}
-  ShapePatchBed: {r: 0.9059, g: 0.8824, b: 0.8275, a: 1}
-  Rock: {r: 0.5451, g: 0.5412, b: 0.5098, a: 1}
-  Water: {r: 0.498, g: 0.6392, b: 0.6588, a: 1}
-  MachineBody: {r: 0.2941, g: 0.3255, b: 0.3647, a: 1}
-  TurretBody: {r: 0.2039, g: 0.2314, b: 0.2667, a: 1}
-  MachineIdle: {r: 0.7765, g: 0.7922, b: 0.8157, a: 1}
-  RangeRing: {r: 0.2353, g: 0.4314, b: 0.6039, a: 0.45}
-  RunnerBody: {r: 0.7843, g: 0.2627, b: 0.1843, a: 1}
-  TankBody: {r: 0.4941, g: 0.1647, b: 0.1333, a: 1}
-  SpawnMarker: {r: 0.8196, g: 0.2902, b: 0.2, a: 1}
-  CircleMineral: {r: 0.8784, g: 0.6275, b: 0.2196, a: 1}
-  SquareMineral: {r: 0.7804, g: 0.3333, b: 0.5176, a: 1}
-  Core: {r: 0.9843, g: 0.9804, b: 0.9608, a: 1}
-  CoreDamage: {r: 0.8196, g: 0.2706, b: 0.1843, a: 1}
-  CursorOk: {r: 0.1843, g: 0.549, b: 0.3529, a: 1}
-  CursorBlocked: {r: 0.7647, g: 0.2275, b: 0.1569, a: 1}
+  Belt: {r: 0.749, g: 0.902, b: 0.9843, a: 1}
+  BeltArrow: {r: 0.1137, g: 0.1255, b: 0.1529, a: 1}
+  BeltRail: {r: 0.3569, g: 0.7216, b: 0.9333, a: 1}
+  Jam: {r: 0.9098, g: 0.1255, b: 0.1804, a: 1}
+  BeltBlocked: {r: 0.945, g: 0.651, b: 0.253, a: 1}
+  ShapePatchBed: {r: 0.1647, g: 0.1765, b: 0.2039, a: 1}
+  Rock: {r: 0.7686, g: 0.7843, b: 0.8157, a: 1}
+  Water: {r: 0.7882, g: 0.8275, b: 0.8627, a: 1}
+  MachineBody: {r: 0.1137, g: 0.1255, b: 0.1529, a: 1}
+  TurretBody: {r: 0.7686, g: 0.7843, b: 0.8157, a: 1}
+  MachineIdle: {r: 0.1843, g: 0.7216, b: 1, a: 1}
+  RangeRing: {r: 0.1843, g: 0.7216, b: 1, a: 0.5}
+  RunnerBody: {r: 0.9098, g: 0.1255, b: 0.1804, a: 1}
+  TankBody: {r: 0.6588, g: 0.0784, b: 0.1216, a: 1}
+  SpawnMarker: {r: 0.9098, g: 0.1255, b: 0.1804, a: 1}
+  CircleMineral: {r: 0.1843, g: 0.7216, b: 1, a: 1}
+  SquareMineral: {r: 0.1843, g: 0.7216, b: 1, a: 1}
+  Core: {r: 0.9451, g: 0.949, b: 0.9569, a: 1}
+  CoreDamage: {r: 0.9098, g: 0.1255, b: 0.1804, a: 1}
+  CursorOk: {r: 0.1843, g: 0.7216, b: 1, a: 1}
+  CursorBlocked: {r: 0.9098, g: 0.1255, b: 0.1804, a: 1}
   CursorNoFunds: {r: 0.7882, g: 0.5412, b: 0.1804, a: 1}
-  HudPanel: {r: 0.054, g: 0.058, b: 0.065, a: 0.965}
-  HudText: {r: 0.9569, g: 0.9451, b: 0.9216, a: 1}
-  HudAccent: {r: 0.4863, g: 0.7412, b: 0.9098, a: 1}
+  HudPanel: {r: 0.0784, g: 0.0863, b: 0.1059, a: 0.965}
+  HudText: {r: 0.9569, g: 0.9608, b: 0.9686, a: 1}
+  HudAccent: {r: 0.1843, g: 0.7216, b: 1, a: 1}
   HudShadow: {r: 0.03, g: 0.035, b: 0.04, a: 0.42}
-  HudWarn: {r: 0.9333, g: 0.4431, b: 0.3216, a: 1}
+  HudWarn: {r: 1, g: 0.2902, b: 0.3333, a: 1}
+  ViewMaterial: {fileID: 2100000, guid: d1e414ddfd7d4cecbac0b80c85cf89e0, type: 2}
+  CircleSides: 16
+  GridLayer:
+    Z: 0
+    SortingOrder: -10
+  TerrainLayer:
+    Z: -0.01
+    SortingOrder: -9
+  ShapePatchLayer:
+    Z: -0.02
+    SortingOrder: -8
+  GuideLayer:
+    Z: -0.03
+    SortingOrder: -7
+  BeltLayer:
+    Z: -0.05
+    SortingOrder: -5
+  CoreLayer:
+    Z: -0.06
+    SortingOrder: 0
+  MachineLayer:
+    Z: -0.07
+    SortingOrder: 1
+  ItemLayer:
+    Z: -0.08
+    SortingOrder: 0
+  EnemyLayer:
+    Z: -0.09
+    SortingOrder: 5
+  ProjectileLayer:
+    Z: -0.1
+    SortingOrder: 6
+  CursorLayer:
+    Z: -0.2
+    SortingOrder: 10
+  GuideMarkerLayer:
+    Z: -0.155
+    SortingOrder: 8
+  RadarLayer:
+    Z: -0.3
+    SortingOrder: 12
+  Belts:
+    HalfWidth: 0.21
+    ChevronLength: 0.2
+    ChevronBack: 0.12
+    ChevronHalfWidth: 0.19
+    RailWidth: 0.05
+    CornerSegments: 6
+    ChevronScroll: 1
+  Patches:
+    BedInset: 0.06
+    IconRadius: 0.28
+  Items:
+    Radius: 0.22
+  Machines:
+    CornerRadius: 0.06
+    FrameInset: 0.04
+    FrameThickness: 0.14
+    OperatorRadius: 0.44
+    OperatorIconRadius: 0.24
+    TurretRadius: 0.42
+    BarrelLength: 0.62
+    BarrelHalfWidth: 0.08
+    PipeRailOffset: 0.18
+    PipeRailWidth: 0.07
+    PipeCollarHalfWidth: 0.3
+    PipeCollarThickness: 0.1
+    PipeItemRadius: 0.18
+    SplitterHubHalfSize: 0.3
+    SplitterStubHalfWidth: 0.21
+    WallInset: 0.1
+    SorterRadius: 0.44
+    SorterIconRadius: 0.17
+    SinkInset: 0.08
+    SinkHoleHalfSize: 0.17
+    ChevronLength: 0.13
+    ChevronBack: 0.08
+    ChevronHalfWidth: 0.11
+    ChevronOffset: 0.36
+  Enemies:
+    HealthBarWidthPixels: 20
+    HealthBarHeightPixels: 4
+    HealthBarGapPixels: 3
+    HealthBarBorderPixels: 1
+    HealthBarBackground: {r: 0.12, g: 0.14, b: 0.18, a: 1}
+    HealthBarFill: {r: 0.29, g: 0.79, b: 0.45, a: 1}
+    HealthBarBorder: {r: 0.05, g: 0.06, b: 0.08, a: 1}
+    SpawnFrameInset: 0.1
+    SpawnFrameThickness: 0.12
+    SpawnInnerMarkerInset: 0.28
+    SpawnWaveRunningAlpha: 0.22
+    SpawnPulseCenter: 0.55
+    SpawnPulseAmplitude: 0.2
+    SpawnPulseCycles: 3
+    SpawnPreviewAlpha: 0.9
+    HitFlash: {r: 1, g: 1, b: 1, a: 1}
+    KillRingTicks: 10
+    KillRingRadius: 0.8
+    KillRingPixels: 5
+    KillRingSegments: 28
+  Feedback:
+    Enabled: 1
+    ReducedMotion: 0
+    PlacementSeconds: 0.24
+    HitSeconds: 0.18
+    ImpactSeconds: 0.42
+    KillSeconds: 0.34
+    CoreHitSeconds: 0.4
+    MuzzleSeconds: 0.12
+    StrokePixels: 2
+    FullHit: {r: 1, g: 1, b: 1, a: 1}
+    HalfHit: {r: 0.95, g: 0.65, b: 0.25, a: 1}
+    CoreHit: {r: 0.85, g: 0.22, b: 0.16, a: 1}
+  CoreBlock:
+    Inset: 0.08
+    EmblemTiles: 1.4
+    CornerRadius: 0.12
+    EmblemRadius: 0.12
+    EmblemRuleInset: 0.16
+    EmblemRulePixels: 1.6
+    EmblemRuleLight: 0.55
+  Projectiles:
+    Radius: 0.13
+  Cursor:
+    FillAlpha: 0.16
+    EdgeAlpha: 0.85
+    BodyAlpha: 0.3
+    BodyInset: 0.14
+    MaxEdgeThickness: 0.45
+    RingSegments: 72
+    ChevronLength: 0.26
+    ChevronBack: 0.16
+    ChevronHalfWidth: 0.22
+    ChevronOffset: 0.28
+  Radar:
+    EdgeInsetPixels: 16
+    MarkerLengthPixels: 22
+    MarkerHalfWidthPixels: 11
+    MergePixels: 46
+    MaxMarkers: 12
+    MaxPips: 6
+    PipRadiusPixels: 3
+    PipGapPixels: 8
+    NearTiles: 14
+    FarTiles: 48
+    AlphaNear: 0.95
+    AlphaFar: 0.35
+    UrgentPulseTicks: 20
+    UrgentPulseLow: 0.45
+    CoreMarkerScale: 0.8
+    CoreAlpha: 0.5
+    DangerTicks: 18
+    DangerThicknessPixels: 10
+    DangerAlpha: 0.3
+    StopMarkHalfPixels: 8
+    StopMarkPixels: 2.5
+  Visuals:
+    Core:
+      Override: 1
+      Source: 1
+      Shape: 0
+      Sides: 16
+      Size: 2
+      Fill: {r: 1, g: 1, b: 1, a: 1}
+      Outline: {r: 0.157, g: 0.176, b: 0.216, a: 1}
+      OutlinePixels: 2
+      Sprite: {fileID: -5377023542238354754, guid: ce47e074ba8dd4830a01e8126d5ddc73, type: 3}
+      Offset: {x: 0, y: 0}
+      Rotation: 0
+    Items:
+      Entries: []
+    Patches:
+      Entries: []
+    Enemies:
+      Runner:
+        Override: 0
+        Source: 0
+        Shape: 0
+        Sides: 16
+        Size: 0.22
+        Fill: {r: 1, g: 1, b: 1, a: 1}
+        Outline: {r: 0.157, g: 0.176, b: 0.216, a: 1}
+        OutlinePixels: 2
+        Sprite: {fileID: 0}
+        Offset: {x: 0, y: 0}
+        Rotation: 0
+      Tank:
+        Override: 0
+        Source: 0
+        Shape: 1
+        Sides: 6
+        Size: 0.3
+        Fill: {r: 0.35, g: 0.55, b: 0.85, a: 1}
+        Outline: {r: 0.1, g: 0.15, b: 0.25, a: 1}
+        OutlinePixels: 3
+        Sprite: {fileID: 0}
+        Offset: {x: 0, y: 0}
+        Rotation: 0
+    Machines:
+      Entries: []

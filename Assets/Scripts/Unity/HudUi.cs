@@ -33,7 +33,9 @@ namespace Facet.Game
             {
                 if (_font == null)
                 {
-                    _font = TMP_Settings.defaultFontAsset;
+                    // White-4: Inter, when its SDF asset is in Resources/Fonts; otherwise the old default.
+                    _font = Resources.Load<TMP_FontAsset>("Fonts/Inter SDF");
+                    if (_font == null) _font = TMP_Settings.defaultFontAsset;
                     if (_font == null)
                         _font = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
                 }
@@ -133,10 +135,15 @@ namespace Facet.Game
         /// the one formula both the fill and the ring are shaded from.</summary>
         public static float RoundedBoxDistance(float x, float y, float bx, float by, float radius)
         {
-            float qx = Mathf.Abs(x) - (bx - radius);
-            float qy = Mathf.Abs(y) - (by - radius);
-            float outside = new Vector2(Mathf.Max(qx, 0f), Mathf.Max(qy, 0f)).magnitude;
-            return outside + Mathf.Min(Mathf.Max(qx, qy), 0f) - radius;
+            // White-4: a chamfered box rather than a rounded one - a sharp box with each corner cut off at 45
+            // degrees, the cut as long as the radius. Same signature, so every card, key and chip follows.
+            float ax = Mathf.Abs(x), ay = Mathf.Abs(y);
+            float qx = ax - bx, qy = ay - by;
+            float box = new Vector2(Mathf.Max(qx, 0f), Mathf.Max(qy, 0f)).magnitude + Mathf.Min(Mathf.Max(qx, qy), 0f);
+            // Only the top-right and bottom-left corners are cut; the other two stay square, as in the sketch.
+            if ((x > 0f) != (y > 0f)) return box;
+            float cut = (ax + ay - (bx + by - radius)) * 0.70710678f;
+            return Mathf.Max(box, cut);
         }
 
         /// <summary>The soft sprites behind a card's cast shadow, keyed by the radius they wrap and the band they

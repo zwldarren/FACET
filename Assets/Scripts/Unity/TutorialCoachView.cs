@@ -34,6 +34,7 @@ namespace Facet.Game
         private RectTransform _canvasRoot;
         private RectTransform _panel;
         private HudBox _panelBack;
+        private static readonly Color CardShadow = new Color(0.62f, 0.64f, 0.68f, 1f);
         private HudBorder _panelFrame;
         private HudText _counter;
         private HudText _title;
@@ -146,6 +147,8 @@ namespace Facet.Game
         /// <summary>The most dashes one side will ever take, so a box around half the screen costs a bounded
         /// number of quads: past this the dashes lengthen instead of multiplying.</summary>
         private const int MaxDashes = 16;
+
+        private static readonly bool BracketsOnly = true;
 
         /// <summary>The boxes' colour: a hot orange that nothing else on screen uses - not the HUD's warm
         /// accent, not the cyan of the tiles to click, not an ore.</summary>
@@ -352,12 +355,12 @@ namespace Facet.Game
                 box.Root.anchoredPosition = rect.position;
                 box.Root.sizeDelta = rect.size;
 
-                Color colour = _palette.BeltBlocked;
+                Color colour = _palette.SpawnMarker;
                 float pulse = 0.68f + 0.32f * wave;
-                int pieces = PlaceFrame(box, rect.size, Mathf.Max(2f, 1.6f * scale), scale,
+                int pieces = PlaceFrame(box, rect.size, Mathf.Max(3f, 3f * scale), scale,
                     WithAlpha(colour, pulse));
                 box.HideFrom(pieces);
-                box.Wash.Set(WithAlpha(colour, 0.10f * pulse));
+                box.Wash.Set(WithAlpha(_palette.HudAccent, 0.22f * pulse));
             }
             HideBoxesFrom(used);
 
@@ -426,7 +429,9 @@ namespace Facet.Game
             float elapsed = Time.unscaledTime - _lineSince;
             BuildKind building = LineBuilding(task);
             string hint = ResolveHint(task, building, elapsed);
-            string counter = tutorial.Count > 1 ? "STEP " + (index + 1) + " OF " + tutorial.Count : null;
+            string counter = tutorial.Count > 1
+                ? "STEP " + (index + 1).ToString("00") + " / " + tutorial.Count.ToString("00")
+                : null;
             BuildKind? demo = HasFocus(task, TutorialFocus.Demo) && MachineDemo.Covers(building)
                 ? building
                 : (BuildKind?)null;
@@ -527,9 +532,11 @@ namespace Facet.Game
 
             bool hasCounter = !string.IsNullOrEmpty(counter);
             _counter.Show(hasCounter);
-            if (hasCounter) _counter.Set(counter, HudInk.Muted(_palette));
+            if (hasCounter) _counter.Set(counter, _palette.SpawnMarker);
 
-            _title.Set(title ?? string.Empty, titleColour);
+            // White-4: the title in white capitals; a win or a loss keeps its own colour.
+            _title.Set((title ?? string.Empty).ToUpperInvariant(),
+                titleColour == _palette.HudAccent ? _palette.HudText : titleColour);
             _body.Set(body ?? string.Empty, _palette.HudText);
             _hint.Set(hint ?? string.Empty, HudInk.Quiet(_palette));
             _hint.Show(!string.IsNullOrEmpty(hint));
@@ -577,12 +584,12 @@ namespace Facet.Game
             {
                 y += 14f * scale;
                 float bw = Mathf.Min(ButtonWidth * scale, inner);
-                Place(_button.Root, width - Inset * scale - bw, y, bw, ButtonHeight * scale);
+                Place(_button.Root, Inset * scale, y, bw, ButtonHeight * scale);
                 _button.Label.Text.fontSize = 15f * scale;
                 _button.Label.Set(button, _palette.HudPanel);
 
-                // The one loud thing on the screen: filled with the accent, brighter under the pointer.
-                Color fill = _button.Hovered ? Color.Lerp(_palette.HudAccent, Color.white, 0.25f) : _palette.HudAccent;
+                // White-4: a white key with dark words, as in the sketch; grey under the pointer.
+                Color fill = _button.Hovered ? _palette.MachineIdle : _palette.HudText;
                 _button.Fill.Set(fill);
                 _button.Border.Set(Color.clear);
                 y += ButtonHeight * scale;
@@ -599,7 +606,7 @@ namespace Facet.Game
             // The same slow breath the boxes pulse to, so the popup reads as the thing to look at without flashing -
             // and so the overlay has one rhythm. Two rates on one screen is what the eye cannot stop noticing.
             float breath = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * PulseSpeed);
-            _panelFrame.Set(WithAlpha(titleColour, breath));
+            _panelFrame.Set(Color.clear);
         }
 
         private void Hide()
@@ -971,12 +978,13 @@ namespace Facet.Game
                 // The pulse is the whole of the animation, and it is deep enough to be the cue the breathing used to
                 // be: a third of the ink, at the speed of a slow breath. Every piece carries the same alpha, so the
                 // corners and the dashes can only ever brighten together.
-                Color colour = done ? HudInk.Good(_palette) : BoxColour;
+                // White-4: the sketch's target - red corner brackets over a light-blue wash, no dashes.
+                Color colour = done ? HudInk.Good(_palette) : _palette.SpawnMarker;
                 float pulse = 0.68f + 0.32f * wave;
-                int pieces = PlaceFrame(box, rect.size, Mathf.Max(2f, 1.6f * scale), scale,
+                int pieces = PlaceFrame(box, rect.size, Mathf.Max(3f, 3f * scale), scale,
                     WithAlpha(colour, pulse));
                 box.HideFrom(pieces);
-                box.Wash.Set(WithAlpha(colour, 0.10f * pulse));
+                box.Wash.Set(WithAlpha(_palette.HudAccent, 0.22f * pulse));
             }
 
             HideBoxesFrom(used);
@@ -1030,6 +1038,9 @@ namespace Facet.Game
 
             // The run starts a gap clear of each bracket, so a corner is its own mark and the edge is a rhythm of
             // equal gaps rather than an arm that happens to run into the first dash.
+            // White-4: brackets only - the sketch's target has no dashed run between its corners.
+            if (BracketsOnly) return used;
+
             float inset = arm + gap;
             float sideX = w - 2f * inset;
             float sideY = h - 2f * inset;
@@ -1305,7 +1316,12 @@ namespace Facet.Game
                 case TutorialFocus.Gate:
                     if (map.SpawnPoints.Length == 0) return false;
                     Int2 gate = GateInPlay(map);
-                    return WorldRect(gate.X, gate.Y, 1, 1, out rect);
+                    // White-4: the gate is drawn three tiles wide across the doorway, so the box is too.
+                    Vec2 core = _world.Core.Center;
+                    float dx = core.X - (gate.X + 0.5f), dy = core.Y - (gate.Y + 0.5f);
+                    return Mathf.Abs(dx) >= Mathf.Abs(dy)
+                        ? WorldRect(gate.X, gate.Y - 1, 1, 3, out rect)
+                        : WorldRect(gate.X - 1, gate.Y, 3, 1, out rect);
 
                 case TutorialFocus.Target:
                     if (_feedRoute.Count > 1 && _hasFeedTask && _feedTask.Equals(task))
@@ -1499,10 +1515,20 @@ namespace Facet.Game
             _panel = Node(_canvasRoot, "popup");
             // Lifted off the HUD's cards (1.7:1 against the status card above it) and casting the deeper shadow of
             // something that arrived over the game, so the popup separates from the running game behind it.
-            HudUi.AdoptShadow(ImageNode(_panel, "shadow"), 14f, HudInk.LayerShadow(_palette));
-            _panelBack = HudUi.AdoptRound(ImageNode(_panel, "back"), HudInk.Raised(_palette), 14f);
+            // White-4: the sketch's card - black, a hard grey shadow down-right, a red strip along the top.
+            RectTransform shadow = ImageNode(_panel, "shadow");
+            shadow.offsetMin = new Vector2(3f, -3f);
+            shadow.offsetMax = new Vector2(3f, -3f);
+            HudUi.AdoptRound(shadow, CardShadow, 10f);
+            _panelBack = HudUi.AdoptRound(ImageNode(_panel, "back"), _palette.HudPanel, 10f);
             _panelBack.Image.raycastTarget = true;   // the popup is solid: a click on it is not a click on the map
-            _panelFrame = HudUi.AdoptBorder(ImageNode(_panel, "frame"), _palette.HudAccent, 14f, 2.5f);
+            _panelFrame = HudUi.AdoptBorder(ImageNode(_panel, "frame"), Color.clear, 10f, 2.5f);
+            RectTransform strip = ImageNode(_panel, "strip");
+            strip.anchorMin = new Vector2(0f, 1f);
+            strip.pivot = new Vector2(0.5f, 1f);
+            strip.offsetMin = new Vector2(0f, -5f);
+            strip.offsetMax = new Vector2(-10f, 0f);
+            HudUi.AdoptBox(strip, _palette.SpawnMarker);
 
             _counter = Label(_panel, "counter", 11f, FontStyle.Bold, wrap: false, tracked: true);
             _title = Label(_panel, "title", TitleSize, FontStyle.Bold, wrap: true, tracked: false);
@@ -1511,6 +1537,10 @@ namespace Facet.Game
 
             // A button is a root with three named pieces under it - the shape HudUi.AdoptButton wires.
             RectTransform buttonRoot = Node(_panel, "next");
+            RectTransform buttonShadow = ImageNode(buttonRoot, "next.shadow");
+            buttonShadow.offsetMin = new Vector2(4f, -4f);
+            buttonShadow.offsetMax = new Vector2(4f, -4f);
+            HudUi.AdoptRound(buttonShadow, CardShadow, HudUi.ButtonRadius);
             ImageNode(buttonRoot, "next.back");
             RectTransform label = Node(buttonRoot, "next.label");
             label.gameObject.AddComponent<TextMeshProUGUI>();
