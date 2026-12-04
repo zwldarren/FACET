@@ -47,6 +47,9 @@ namespace Facet.Game
         /// disappears in a font that lacks it.</summary>
         private HudIcons _icons;
 
+        /// <summary>The same figures at the weakness band's size (<see cref="WeakRaster"/>).</summary>
+        private HudIcons _bigIcons;
+
         /// <summary>The buildings as pictures: one miniature per key, from the same palette the map draws with.</summary>
         private BuildIcons _buildIcons;
 
@@ -339,6 +342,7 @@ namespace Facet.Game
             if (openMenu != null) _openMenu = openMenu;
 
             if (_icons == null) _icons = new HudIcons(palette);
+            if (_bigIcons == null) _bigIcons = new HudIcons(palette, WeakRaster);
             if (_buildIcons == null) _buildIcons = new BuildIcons(palette);
 
             if (_canvasRoot == null) BuildCanvas();
@@ -402,6 +406,8 @@ namespace Facet.Game
             // they go with the HUD that made them - a scene reload in the Editor would otherwise leak one set per play.
             _icons?.Dispose();
             _icons = null;
+            _bigIcons?.Dispose();
+            _bigIcons = null;
             _buildIcons?.Dispose();
             _buildIcons = null;
             _info?.Demo?.Dispose();
@@ -667,17 +673,81 @@ namespace Facet.Game
                 HudUi.TopLeft(_coreBlocks[i].Rect, x * k, 66f * k, block * k, 8f * k);
             }
 
-            // Retired: scaled to nothing rather than hidden, so code that shows them still can.
+            // Retired: scaled to nothing rather than hidden, so code that shows them still can. The NOW and THEN
+            // labels go with their chip rows, which the weakness band replaces; the chips themselves stay hidden
+            // from the moment they are bound.
             foreach (RectTransform gone in new[]
                      {
                          HudUi.Child(root, "clock.back"), panel.News.Rect, panel.HealthTrack.Rect,
                          panel.HealthValue.Rect, panel.Rule.Rect, HudUi.Child(root, "footerRule"),
                          panel.Seed.Rect, panel.Speed.Rect, panel.Production.Rect, panel.Threat.Rect,
+                         panel.NextLabel.Rect, panel.AfterLabel.Rect,
                      })
                 gone.localScale = Vector3.zero;
 
-            HudUi.TopLeft(panel.NextLabel.Rect, CardInset * k, (ChipsTop + 3f) * k, 40f * k, 14f * k);
-            HudUi.TopLeft(panel.AfterLabel.Rect, CardInset * k, (ChipsAfterTop + 3f) * k, 40f * k, 14f * k);
+            LayoutWeaknessBand(root);
+        }
+
+        // ------------------------------------------------------------------ weakness band
+
+        private HudBox _weakBand;
+        private HudBox _weakEdge;
+        private HudText _weakLabel;
+        private readonly WeakSlot[] _weakSlots = new WeakSlot[WeakCapacity];
+
+        /// <summary>The band that answers "what do I build for this wave" before anything else on the card: a
+        /// raised strip with a red edge, WEAK TO in red, and a slot per weakness the briefing fills with the item
+        /// itself (<see cref="LayoutWeakness"/>). Red is the card's alarm colour, so the band reads as the part to
+        /// act on, the way the coaching card's red strip does.</summary>
+        private void LayoutWeaknessBand(RectTransform root)
+        {
+            float k = _scale;
+            const float inner = HudLayout.StatusWidth - CardInset * 2f;
+
+            _weakBand = HudUi.AdoptRound(NewNode(root, "weak.back"), HudInk.Raised(_palette), 4f);
+            HudUi.TopLeft(_weakBand.Rect, CardInset * k, WeakTop * k, inner * k, WeakHeight * k);
+
+            _weakEdge = HudUi.AdoptBox(NewNode(root, "weak.edge"), _palette.SpawnMarker);
+            HudUi.TopLeft(_weakEdge.Rect, CardInset * k, WeakTop * k, 3f * k, WeakHeight * k);
+
+            _weakLabel = NewText(root, "weak.label", HudType.Label, FontStyle.Bold, TextAnchor.MiddleLeft);
+            _weakLabel.Set("WEAK TO", _palette.SpawnMarker);
+            HudUi.TopLeft(_weakLabel.Rect, (CardInset + 12f) * k, (WeakTop + (WeakHeight - 16f) * 0.5f) * k,
+                (WeakFiguresLeft - CardInset - 16f) * k, 16f * k);
+
+            for (int i = 0; i < WeakCapacity; i++)
+            {
+                var slot = new WeakSlot
+                {
+                    Back = HudUi.AdoptRound(NewNode(root, "weak" + i + ".back"), _palette.HudPanel, 4f),
+                    Frame = HudUi.AdoptBorder(NewNode(root, "weak" + i + ".frame"), HudInk.Edge(_palette), 4f),
+                    Count = NewText(root, "weak" + i + ".count", HudType.Body, FontStyle.Bold, TextAnchor.MiddleLeft),
+                };
+
+                var icon = new GameObject("weak" + i + ".icon", typeof(RectTransform), typeof(RawImage));
+                var iconRect = (RectTransform)icon.transform;
+                iconRect.SetParent(root, false);
+                slot.Icon = HudUi.AdoptIcon(iconRect);
+
+                slot.Back.Show(false);
+                slot.Frame.Show(false);
+                slot.Count.Show(false);
+                icon.SetActive(false);
+                _weakSlots[i] = slot;
+            }
+
+            _weakBand.Show(false);
+            _weakEdge.Show(false);
+            _weakLabel.Show(false);
+        }
+
+        /// <summary>A label the card builds itself rather than reads from its prefab, at a design size.</summary>
+        private HudText NewText(RectTransform root, string name, float design, FontStyle style, TextAnchor anchor)
+        {
+            var node = new GameObject(name, typeof(RectTransform), typeof(TMPro.TextMeshProUGUI))
+                .GetComponent<RectTransform>();
+            node.SetParent(root, false);
+            return HudUi.AdoptText(node, FontSize(design), style, anchor, false, true, false);
         }
 
         private const int CoreBlocks = 10;
@@ -872,8 +942,8 @@ namespace Facet.Game
             HudUi.AdoptBox(rt, name == "tasks" ? _palette.SpawnMarker : _palette.HudAccent);
         }
 
-        /// <summary>One row of chips, hidden until a wave is briefed into them; the prefab carries the six slots and
-        /// <see cref="LayoutChips"/> places and shows them.</summary>
+        /// <summary>One row of chips the prefab carries, adopted and hidden: the weakness band
+        /// (<see cref="LayoutWeakness"/>) briefs the wave now, and an unadopted chip would draw as a bare white box.</summary>
         private Chip[] BindChips(RectTransform root, string prefix)
         {
             var chips = new Chip[ChipCapacity];
@@ -1593,10 +1663,9 @@ namespace Facet.Game
                     break;
 
                 case TutorialFocus.WaveChips:
-                    if (!Shown(_status.Root)) break;
-                    union.Add(_status.NextLabel.Rect);
-                    for (int i = 0; i < _status.Chips.Length; i++)
-                        if (_status.Chips[i].Back.Rect.gameObject.activeInHierarchy) union.Add(_status.Chips[i].Back.Rect);
+                    // The wave's weakness is the WEAK TO band now; the chip rows it replaced are never shown.
+                    if (!Shown(_status.Root) || _weakBand == null || !_weakBand.Rect.gameObject.activeInHierarchy) break;
+                    union.Add(_weakBand.Rect);
                     break;
 
                 case TutorialFocus.WaveButton:
@@ -2268,50 +2337,29 @@ namespace Facet.Game
             => outOfView.Urgent ? _palette.HudWarn : _palette.HudText;
 
         /// <summary>
-        /// The bill of materials as chips, in two rows: the wave being fought and the wave after it, since "what do
-        /// I need" is asked about both while there is still time to build a line for the second.
+        /// What the wave in front of the player is weak to, as the item itself, drawn big in the card's weakness
+        /// band - the one thing the card has to say before the wave arrives. While a wave runs this is that wave;
+        /// between waves it is the one the clock counts down to (<see cref="WaveDirector.NextWave"/> names both).
         ///
-        /// Per <em>group</em>, because the demand is the group's own (<see cref="SpawnGroup.Weakness"/>), not the
-        /// archetype's - which is what makes the same enemy a different puzzle each wave. Laid out by measurement, once
-        /// per change; a wave too varied to fit drops the names and keeps the numbers and figures, both rows together.
+        /// Per <em>weakness</em>, not per enemy group: two groups that want the same round are one figure with their
+        /// counts added, because the player builds one line for both. The wave after, the enemies' names and their
+        /// health are left to the map and the inspect card - a briefing that lists everything is one nobody reads.
+        /// Laid out once per change.
         /// </summary>
         private void UpdateComposition()
         {
             WaveDirector waves = _world.Waves;
-
-            // NextWave is the number a reader prints in every phase; both definitions are null once the run is out
-            // of waves, which is the whole of "there is nothing left to brief".
             WaveDefinition next = waves.NextWaveDefinition;
-            WaveDefinition after = waves.WaveAfterNextDefinition;
 
             var key = new StringBuilder().Append(waves.NextWave).Append('/').Append((int)waves.Phase);
             AppendWaveKey(key, next);
-            key.Append('|');
-            AppendWaveKey(key, after);
 
             string signature = key.ToString();
             if (signature == _compKey) return;
             _compKey = signature;
 
-            if (next == null)
-            {
-                HideChips();
-                return;
-            }
-
-            ChipEntries(next, _nextEntries);
-            ChipEntries(after, _afterEntries);
-
-            string nextLabel = "NOW";
-            string afterLabel = "THEN";
-
-            if (!LayoutChips(_status.Chips, _status.NextLabel, nextLabel, _nextEntries, ChipsTop, withNames: true) ||
-                !LayoutChips(_status.ChipsAfter, _status.AfterLabel, afterLabel, _afterEntries, ChipsAfterTop, withNames: true))
-            {
-                if (!LayoutChips(_status.Chips, _status.NextLabel, nextLabel, _nextEntries, ChipsTop, withNames: false) ||
-                    !LayoutChips(_status.ChipsAfter, _status.AfterLabel, afterLabel, _afterEntries, ChipsAfterTop, withNames: false))
-                    HideChips();
-            }
+            WeaknessEntries(next, _weakEntries);
+            LayoutWeakness(_weakEntries);
         }
 
         private string MixedDemandNote()
@@ -2330,17 +2378,24 @@ namespace Facet.Game
             return null;
         }
 
-        /// <summary>One wave's groups as chip entries, reused per frame so a briefing change allocates nothing.</summary>
-        private void ChipEntries(WaveDefinition wave, List<ChipEntry> into)
+        /// <summary>One wave's demand grouped by the round it is weak to, in the order the groups first ask for it,
+        /// reused per change so a briefing allocates nothing.</summary>
+        private static void WeaknessEntries(WaveDefinition wave, List<WeakEntry> into)
         {
             into.Clear();
             if (wave == null) return;
 
-            ContentDatabase content = _world.Content;
-            for (int g = 0; g < wave.Groups.Length && into.Count < ChipCapacity; g++)
+            for (int g = 0; g < wave.Groups.Length; g++)
             {
                 SpawnGroup group = wave.Groups[g];
-                into.Add(new ChipEntry(group.Count, content.Enemy(group.Kind).Name, group.Weakness));
+                if (group.Weakness.IsEmpty) continue;
+
+                int at = -1;
+                for (int i = 0; i < into.Count; i++)
+                    if (into[i].Round == group.Weakness) at = i;
+
+                if (at >= 0) into[at] = new WeakEntry(group.Weakness, into[at].Count + group.Count);
+                else if (into.Count < WeakCapacity) into.Add(new WeakEntry(group.Weakness, group.Count));
             }
         }
 
@@ -2356,95 +2411,45 @@ namespace Facet.Game
             }
         }
 
-        /// <summary>Lay one briefing row left to right, after its own label. False when it does not fit: a name dropped
-        /// is a courtesy lost, while a chip clipped is a count the player cannot read.</summary>
-        private bool LayoutChips(Chip[] row, HudText label, string labelText, List<ChipEntry> entries,
-            float top, bool withNames)
+        /// <summary>Lay the weakness band left to right after its label: per weakness, the item in a slot and the
+        /// count beside it. An empty briefing - the run is out of waves - hides the band.</summary>
+        private void LayoutWeakness(List<WeakEntry> entries)
         {
-            label.Set(labelText, HudInk.Muted(_palette));
-            label.Show(entries.Count > 0);
+            bool any = entries.Count > 0;
+            _weakBand.Show(any);
+            _weakEdge.Show(any);
+            _weakLabel.Show(any);
 
-            float x = CardInset * _scale;
-            if (entries.Count > 0) x += (ChipLabelWidth + 4f) * _scale;
+            float k = _scale;
+            float x = WeakFiguresLeft;
+            float figureTop = WeakTop + (WeakHeight - WeakFigure) * 0.5f;
 
-            for (int i = 0; i < ChipCapacity; i++)
+            for (int i = 0; i < WeakCapacity; i++)
             {
-                Chip chip = row[i];
-                if (i >= entries.Count)
-                {
-                    HideChip(chip);
-                    continue;
-                }
+                WeakSlot slot = _weakSlots[i];
+                HudIcons.Icon icon = i < entries.Count ? _bigIcons.Whole(entries[i].Round) : default;
+                bool shown = icon.Valid;
 
-                ChipEntry entry = entries[i];
+                slot.Back.Show(shown);
+                slot.Frame.Show(shown);
+                slot.Count.Show(shown);
+                slot.Icon.gameObject.SetActive(shown);
+                if (!shown) continue;
 
-                chip.Count.Set(entry.Count.ToString());
-                chip.Name.Set(entry.Name);
-                chip.Name.Show(withNames);
+                slot.Icon.texture = icon.Texture;
+                slot.Icon.uvRect = icon.Uv;
+                HudUi.TopLeft(slot.Back.Rect, x * k, figureTop * k, WeakFigure * k, WeakFigure * k);
+                HudUi.TopLeft(slot.Frame.Rect, x * k, figureTop * k, WeakFigure * k, WeakFigure * k);
+                HudUi.TopLeft(slot.Icon.rectTransform, (x + WeakFigureInset) * k, (figureTop + WeakFigureInset) * k,
+                    (WeakFigure - WeakFigureInset * 2f) * k, (WeakFigure - WeakFigureInset * 2f) * k);
 
-                float countWidth = chip.Count.PreferredWidth;
-                float nameWidth = withNames ? chip.Name.PreferredWidth : 0f;
-                // The figure is the demand, so it gets the chip's full height rather than whatever room the words leave.
-                float chipWidth = (withNames ? countWidth + 4f * _scale + nameWidth : countWidth) +
-                                  (5f + 4f + HudLayout.DemandFigure + ChipIconPad) * _scale;
-                float textTop = top + (ChipHeight - 12f) * 0.5f;
+                slot.Count.Set("×" + entries[i].Count, _palette.HudText);
+                float countWidth = slot.Count.PreferredWidth / k + 2f;
+                HudUi.TopLeft(slot.Count.Rect, (x + WeakFigure + 6f) * k, (WeakTop + (WeakHeight - 16f) * 0.5f) * k,
+                    countWidth * k, 16f * k);
 
-                if (x + chipWidth > _status.Root.rect.width - CardInset * _scale) return false;
-
-                chip.Back.Show(true);
-                chip.Count.Show(true);
-                HudUi.TopLeft(chip.Back.Rect, x, top * _scale, chipWidth, ChipHeight * _scale);
-                HudUi.TopLeft(chip.Count.Rect, x + 5f * _scale, textTop * _scale,
-                    countWidth + 2f * _scale, 12f * _scale);
-                chip.Count.SetColour(_palette.HudText);
-
-                if (withNames)
-                {
-                    HudUi.TopLeft(chip.Name.Rect, x + 5f * _scale + countWidth + 4f * _scale,
-                        textTop * _scale, nameWidth + 2f * _scale, 12f * _scale);
-                    chip.Name.SetColour(HudInk.Quiet(_palette));
-                }
-
-                if (chip.Icon != null)
-                {
-                    HudIcons.Icon icon = _icons.Mark(entry.Round);
-                    if (icon.Valid)
-                    {
-                        chip.Icon.texture = icon.Texture;
-                        chip.Icon.uvRect = icon.Uv;
-                        HudUi.TopLeft(chip.Icon.rectTransform,
-                            x + chipWidth - (HudLayout.DemandFigure + ChipIconPad) * _scale,
-                            (top + ChipIconPad) * _scale,
-                            HudLayout.DemandFigure * _scale, HudLayout.DemandFigure * _scale);
-                        chip.Icon.gameObject.SetActive(true);
-                    }
-                    else chip.Icon.gameObject.SetActive(false);
-                }
-
-                x += chipWidth + 6f * _scale;
+                x += WeakFigure + 6f + countWidth + 14f;
             }
-
-            return true;
-        }
-
-        private void HideChips()
-        {
-            for (int i = 0; i < ChipCapacity; i++)
-            {
-                HideChip(_status.Chips[i]);
-                HideChip(_status.ChipsAfter[i]);
-            }
-
-            _status.NextLabel.Show(false);
-            _status.AfterLabel.Show(false);
-        }
-
-        private static void HideChip(Chip chip)
-        {
-            chip.Back.Show(false);
-            chip.Count.Show(false);
-            chip.Name.Show(false);
-            if (chip.Icon != null) chip.Icon.gameObject.SetActive(false);
         }
 
         private void DrawHealthBar()
@@ -4157,18 +4162,27 @@ namespace Facet.Game
             public HudText[] Rows;
         }
 
-        private readonly struct ChipEntry
+        /// <summary>One figure in the weakness band: the round a wave is weak to and how many of its enemies want it.</summary>
+        private readonly struct WeakEntry
         {
-            public readonly int Count;
-            public readonly string Name;
             public readonly Shape Round;
+            public readonly int Count;
 
-            public ChipEntry(int count, string name, Shape round)
+            public WeakEntry(Shape round, int count)
             {
-                Count = count;
-                Name = name;
                 Round = round;
+                Count = count;
             }
+        }
+
+        /// <summary>One figure's widgets: the slot it sits in (a dark well and its edge), the item, and the count
+        /// beside it.</summary>
+        private sealed class WeakSlot
+        {
+            public HudBox Back;
+            public HudBorder Frame;
+            public RawImage Icon;
+            public HudText Count;
         }
 
         private sealed class Chip
@@ -4313,24 +4327,29 @@ namespace Facet.Game
 
         private const int TooltipRowCapacity = 3;
 
-        /// <summary>The chip rows' own copy of the briefings, reused every pass so a wave change allocates nothing.</summary>
-        private readonly List<ChipEntry> _nextEntries = new List<ChipEntry>();
-        private readonly List<ChipEntry> _afterEntries = new List<ChipEntry>();
+        /// <summary>The weakness band's own copy of the briefing, reused every pass so a wave change allocates nothing.</summary>
+        private readonly List<WeakEntry> _weakEntries = new List<WeakEntry>();
 
-        /// <summary>Where the two briefing rows sit, in design units from the card's top; the labels and the chips
-        /// share the row.</summary>
-        private const float ChipsTop = 86f;
-        private const float ChipsAfterTop = 110f;
+        /// <summary>Distinct weaknesses one wave shows. Every authored wave asks for one or two; a third still fits
+        /// the card, and a wave wanting more is a content question rather than a layout one.</summary>
+        private const int WeakCapacity = 3;
 
-        /// <summary>A chip is the demand figure plus two units of air above and below: the figure sets the row's
-        /// height, not the count beside it.</summary>
-        private const float ChipIconPad = 2f;
-        private const float ChipHeight = HudLayout.DemandFigure + ChipIconPad * 2f;
+        /// <summary>The weakness band, in design units from the card's top: under the Core row, filling the card's
+        /// width inside its inset, where the NOW and THEN chip rows were.</summary>
+        private const float WeakTop = 84f;
+        private const float WeakHeight = 46f;
 
-        private const float FooterTop = ChipsAfterTop + ChipHeight + 1f;
+        /// <summary>An item's slot in the band, and the air between the slot's edge and the item - the same item a belt
+        /// carries, drawn about twice the size of a tile at the HUD's base scale.</summary>
+        private const float WeakFigure = 38f;
+        private const float WeakFigureInset = 3f;
 
-        /// <summary>The column the NOW/THEN labels own, so both chip rows start on the same vertical line.</summary>
-        private const float ChipLabelWidth = 36f;
+        /// <summary>Where the first figure starts: after the band's edge and its WEAK TO label.</summary>
+        private const float WeakFiguresLeft = 118f;
+
+        /// <summary>The raster the band's figures are built at, so a figure drawn at <see cref="WeakFigure"/> on a
+        /// large screen is not a 32 px picture blown up.</summary>
+        private const int WeakRaster = 128;
 
         /// <summary>The faint cell an empty quadrant wears in the picker, and nowhere else: on the map an empty
         /// quadrant is nothing, and a ghost there would draw an item the simulation does not have.</summary>
