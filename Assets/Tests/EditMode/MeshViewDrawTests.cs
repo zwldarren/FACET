@@ -202,23 +202,16 @@ namespace Facet.Tests
             Assert.IsFalse(HasVertexIn(rotator, cell + lane.Offset()),
                 "while the rotator's body stays inside its own tile");
 
-            // The blade: the one geometric fact of the cut, from one edge of the tile to the other along the
-            // flow, on the tile's own middle line. Nothing else on a cutter with no belts wired stands within a
-            // tenth of a tile of that line, so finding geometry there is finding the blade - and finding none
-            // across it is finding that the cut no longer runs over the way the belt runs.
-            int from = 0;
-            int to = 0;
+            // The fork: since the 1x2 redesign a placed cutter draws two parallel lanes with a seam between them
+            // rather than a knife across one tile. The seam runs along the flow on the line the two tiles share,
+            // and it is what says "two lanes" - a rotator, one tile wide, has nothing on that line.
+            float seamX = cell.X + 1f;
+            int seam = 0;
             foreach (Vector2 v in cutter)
-            {
-                if (Mathf.Abs(v.x - (cell.X + 0.5f)) > 0.1f) continue;
-                if (Mathf.Abs(v.y - cell.Y) <= 0.1f) from++;
-                if (Mathf.Abs(v.y - (cell.Y + 1f)) <= 0.1f) to++;
-            }
-
-            Assert.Greater(from, 0, "the blade starts on the near edge of the tile, along the flow");
-            Assert.Greater(to, 0, "and runs to the far one, a whole tile of cut");
-            Assert.IsFalse(HasVertexNear(cutter, new Vector2(cell.X, cell.Y + 0.5f), 0.1f),
-                "and nothing is drawn across the tile: the cut follows the belt instead of crossing it");
+                if (Mathf.Abs(v.x - seamX) <= 0.05f && v.y > cell.Y + 0.1f && v.y < cell.Y + 0.9f) seam++;
+            Assert.Greater(seam, 0, "a seam runs along the flow on the line between the cutter's two lanes");
+            Assert.IsFalse(HasVertexNear(rotator, new Vector2(seamX, cell.Y + 0.5f), 0.05f),
+                "and a rotator has no second lane to divide");
         }
 
         [Test]
@@ -228,11 +221,15 @@ namespace Facet.Tests
             // "two tiles wide, the cut is here, both lanes leave that way" before the click rather than after. A
             // rotator's ghost shows one tile's body, border and facing chevron, so the mesh difference is the
             // cutter's own second tile, a body on each of them, its blade and its two chevrons.
+            // Counted by where the geometry stands, not by how much of it there is: a rotator's ghost has grown
+            // its own detail, so a vertex count says nothing about the fork.
             var cell = new Int2(0, 1);
-            int cutter = GhostVertices(BuildKind.Cutter, cell);
-            int rotator = GhostVertices(BuildKind.Rotator, cell);
+            Int2 laneCell = cell + MachineFootprint.LaneOf(Dir.North).Offset();
+            GhostFigure cutter = GhostFigureOf(BuildKind.Cutter, cell, Dir.North);
+            GhostFigure rotator = GhostFigureOf(BuildKind.Rotator, cell, Dir.North);
 
-            Assert.Greater(cutter, rotator, "the ghost's fork is geometry a one-tile ghost lacks");
+            Assert.IsTrue(HasVertexIn(cutter.Points, laneCell), "the cutter's ghost reaches its second tile");
+            Assert.IsFalse(HasVertexIn(rotator.Points, laneCell), "a rotator's ghost stays on its one tile");
         }
 
         [Test]

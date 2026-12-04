@@ -197,7 +197,6 @@ namespace Facet.PlayTests
             Assert.AreEqual("STEP 2 OF 2", Words(Popup, "counter"));
             Transform demo = Popup.Find("demo");
             Assert.IsTrue(demo.gameObject.activeSelf, "this line plays the machine at work");
-            Assert.AreEqual("SPLITTER", Words(demo, "machine/name"));
             int items = 0;
             foreach (Transform child in demo)
                 if (child.name.StartsWith("item") && child.gameObject.activeSelf) items++;

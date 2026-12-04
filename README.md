@@ -33,6 +33,19 @@ state and testable without a scene; the Editor-facing assets are carriers that c
 plain definitions (`ContentDatabaseAsset.ToCore()`, `MapAsset.ToCore()`). Costs, stats, the look and
 the maps are data rather than code — edited as assets in the Editor, with no recompile.
 
+### Running the tests
+
+Close the Editor on this project, then:
+
+```
+bash Tools/test.sh            # EditMode, then PlayMode
+bash Tools/test.sh EditMode   # one suite
+```
+
+It prints each failing test by name and exits non-zero if anything failed, so run it before merging. Results
+land in `Logs/editmode.xml` and `Logs/playmode.xml`. A suite whose log stops moving for 12 minutes is stopped
+and reported rather than waited on.
+
 ### Publishing the playable build
 
 The player ships in FACET's own page, `Assets/WebGLTemplates/FACET` (a fixed 960×600 frame, the game's
