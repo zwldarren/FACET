@@ -127,7 +127,7 @@ MonoBehaviour:
   TutorialPrebuilt: []
   TutorialTasks:
   - Step: 8
-    Text: "Splits a shape into two halves (2 tiles wide).\nPress Q/E to aim: left/right cuts TOP & BOTTOM, up/down cuts LEFT & RIGHT."
+    Text: "Splits a shape into two halves (2 tiles wide).\nTurn it with the {key:Q} / {key:E} keys: left/right cuts TOP & BOTTOM, up/down cuts LEFT & RIGHT."
     Hint: ""
     Target: {x: -1, y: -1}
     Ghost: []
@@ -157,7 +157,7 @@ MonoBehaviour:
     Turrets: 0
     Gesture: 0
   - Step: 8
-    Text: "1x2 balancer (Q/E to rotate).\n2 inputs on back, 2 outputs on front - splits, merges, or balances evenly."
+    Text: "1x2 balancer (turn it with the {key:Q} / {key:E} keys).\n2 inputs on back, 2 outputs on front - splits, merges, or balances evenly."
     Hint: ""
     Target: {x: -1, y: -1}
     Ghost: []
@@ -173,7 +173,7 @@ MonoBehaviour:
     Gesture: 0
   - Step: 33
     Text: "Wave 1 fears TOP halves - wrong shapes deal 50% damage.\nPlace a Cutter anywhere and feed a TOP half into a Turret."
-    Hint: "Aim a Cutter left or right (Q/E) to cut TOP & BOTTOM halves, then belt the TOP half into any Turret."
+    Hint: "Aim a Cutter left or right (the {key:Q} / {key:E} keys) to cut TOP & BOTTOM halves, then belt the TOP half into any Turret."
     Target: {x: -1, y: -1}
     Ghost: []
     Opens: 09

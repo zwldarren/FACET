@@ -679,7 +679,7 @@ namespace Facet.Game
                || step == TutorialStep.TurretCoveringTarget;
 
         private static bool LongerThanCard(string line, bool coached)
-            => line != null && line.Length > (coached ? CoachedTextBudget : TutorialTextBudget);
+            => line != null && LessonKeys.ShownLength(line) > (coached ? CoachedTextBudget : TutorialTextBudget);
 
         /// <summary>Does the map's own operator set admit a building? Asked of the shipped table, which is
         /// what an asset validated in the Editor is played with; a kind the table does not define reads as

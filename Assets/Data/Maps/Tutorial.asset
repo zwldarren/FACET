@@ -104,7 +104,7 @@ MonoBehaviour:
     Turrets: 0
     Gesture: 0
   - Step: 10
-    Text: "Press 1, or click the BELT."
+    Text: "Press the {key:Belt} key, or click the BELT."
     Hint: 
     Target: {x: -1, y: -1}
     Ghost: []
@@ -181,8 +181,8 @@ MonoBehaviour:
     Turrets: 0
     Gesture: 0
   - Step: 25
-    Text: "Press {key}, then click the glowing tile."
-    Hint: "Press {key} to pick the Turret, then click the marked spot beside the new ore."
+    Text: "Press the {key} key, then click the glowing tile."
+    Hint: "Press the {key} key to pick the Turret, then click the marked spot beside the new ore."
     Target: {x: 22, y: 3}
     Ghost:
     - Build: 9
@@ -199,8 +199,8 @@ MonoBehaviour:
     Turrets: 0
     Gesture: 1
   - Step: 2
-    Text: "Turrets fire shapes.\nPress 1, then drag from the new ORE into the turret."
-    Hint: "Press 1 first, then drag from the ore into the turret. Right-click deletes mistakes."
+    Text: "Turrets fire shapes.\nPress the {key:Belt} key, then drag from the new ORE into the turret."
+    Hint: "Press the {key:Belt} key first, then drag from the ore into the turret. Right-click deletes mistakes."
     Target: {x: 20, y: 3}
     Ghost:
     - Build: 0
@@ -235,7 +235,7 @@ MonoBehaviour:
     Turrets: 0
     Gesture: 0
   - Step: 13
-    Text: "Press N, or click START WAVE."
+    Text: "Press the {key:N} key, or click START WAVE."
     Hint: 
     Target: {x: -1, y: -1}
     Ghost: []
@@ -273,7 +273,7 @@ MonoBehaviour:
     Turrets: 0
     Gesture: 0
   - Step: 27
-    Text: "Wave 2 is bigger.\nPress {key} and place a turret next to the road."
+    Text: "Wave 2 is bigger.\nPress the {key} key and place a turret next to the road."
     Hint: "Place a second turret within range of the red enemy path."
     Target: {x: -1, y: -1}
     Ghost: []
@@ -288,8 +288,8 @@ MonoBehaviour:
     Turrets: 2
     Gesture: 1
   - Step: 28
-    Text: "Press 1, then drag from the new ORE\ninto your new turret."
-    Hint: "Press 1 first, then start the drag on the glowing ore."
+    Text: "Press the {key:Belt} key, then drag from the new ORE\ninto your new turret."
+    Hint: "Press the {key:Belt} key first, then start the drag on the glowing ore."
     Target: {x: 20, y: 11}
     Ghost: []
     Opens: 
@@ -303,7 +303,7 @@ MonoBehaviour:
     Turrets: 2
     Gesture: 2
   - Step: 13
-    Text: "Press N, or click START WAVE."
+    Text: "Press the {key:N} key, or click START WAVE."
     Hint: 
     Target: {x: -1, y: -1}
     Ghost: []
@@ -318,7 +318,7 @@ MonoBehaviour:
     Turrets: 0
     Gesture: 1
   - Step: 24
-    Text: "Two turrets, twice the fire!\nClick 1x (or press ]) to speed up."
+    Text: "Two turrets, twice the fire!\nClick 1x (or press the {key:]} key) to speed up."
     Hint: 
     Target: {x: -1, y: -1}
     Ghost: []
@@ -350,7 +350,7 @@ MonoBehaviour:
     Turrets: 0
     Gesture: 0
   - Step: 8
-    Text: "A new area opened on the LEFT - the last wave comes from there.\nPan anytime with W A S D."
+    Text: "A new area opened on the LEFT - the last wave comes from there.\nPan anytime with the {key:W}{key:A}{key:S}{key:D} keys."
     Hint: 
     Target: {x: 2, y: 2}
     Ghost: []
@@ -365,7 +365,7 @@ MonoBehaviour:
     Turrets: 0
     Gesture: 0
   - Step: 34
-    Text: "Press {key} and place a turret\nnext to the LEFT road."
+    Text: "Press the {key} key and place a turret\nnext to the LEFT road."
     Hint: "Place a turret on the left side, within range of the left road."
     Target: {x: 2, y: 7}
     Ghost: []
@@ -380,8 +380,8 @@ MonoBehaviour:
     Turrets: 0
     Gesture: 1
   - Step: 28
-    Text: "Press 1, then drag from the left ORE\ninto your new turret."
-    Hint: "Press 1 first, then start the drag on the left ore."
+    Text: "Press the {key:Belt} key, then drag from the left ORE\ninto your new turret."
+    Hint: "Press the {key:Belt} key first, then start the drag on the left ore."
     Target: {x: 2, y: 2}
     Ghost: []
     Opens: 
@@ -395,7 +395,7 @@ MonoBehaviour:
     Turrets: 3
     Gesture: 2
   - Step: 13
-    Text: "Press N, or click START WAVE."
+    Text: "Press the {key:N} key, or click START WAVE."
     Hint: 
     Target: {x: -1, y: -1}
     Ghost: []

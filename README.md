@@ -8,12 +8,15 @@ builds is what your guns fire. Unity 6 (`6000.3.23f1`), 2D, built for WebGL.
 ## Getting started
 
 Open the project in Unity `6000.3.23f1` and press Play with `Assets/Scenes/Main.unity` open. The
-scene opens on the title screen - Play or Enter starts the campaign at its frontier map, and the run
-behind the title is held until then, so no time passes or keys reach it. In a run, **Esc or M** (or the
-**MENU** button in the HUD's top-right cluster) opens the pause menu: resume, restart this run, the map
-list, how to play, and main menu. The two doors that throw the run away - restart and main menu - each
-take a second press on that button: the first arms it and says so, because the run is not saved;
-cleared maps are kept either way.
+scene opens on the title screen - Play or Enter starts the campaign at the furthest map you have reached, and
+the run behind the title is held until then, so no time passes or keys reach it. The campaign is three maps:
+**Tutorial**, **Workshop** (the cutter and the rotator) and **Frontier**.
+
+In a run, **Esc or M** (or the **MENU** button in the HUD's top-right cluster) opens the pause menu: resume,
+restart this run, the map list and main menu. The two doors that throw the run away - restart and main menu -
+each take a second press on that button: the first arms it and says so, because the run is not saved;
+cleared maps are kept either way. **R** restarts from the keyboard the same way, asking for a second press
+while a run is still going. The **?** button lists the controls.
 
 ### Where things live
 
